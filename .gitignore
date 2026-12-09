@@ -1,2 +1,5 @@
 ### python virtual environment
 .venv
+
+### environment variable
+.env
