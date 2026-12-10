@@ -1,10 +1,6 @@
 import pymupdf
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-
-UPLOAD_DIR = BASE_DIR / "uploads"
-
 
 def extract_text_from_pdf(file_path):
     file_path = Path(file_path)
@@ -28,3 +24,7 @@ def extract_text_from_pdf(file_path):
                 })
 
     return pages
+
+
+result = extract_text_from_pdf('../../uploads/database_system.pdf')
+print(result)
