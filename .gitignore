@@ -1,6 +1,6 @@
 ### python virtual environment
 .venv
-
+__pycache__
 ### environment variable
 .env
 
