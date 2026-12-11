@@ -11,3 +11,6 @@ tests/
 
 # vs code 
 .vscode/
+# vector databse 
+chromadb/
+
