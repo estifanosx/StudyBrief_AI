@@ -23,6 +23,7 @@ client = OpenAI(
 )
 
 
+   
 def generate_embedding(chunks):
     if not chunks:
         return []
