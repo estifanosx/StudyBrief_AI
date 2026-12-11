@@ -26,5 +26,3 @@ def extract_text_from_pdf(file_path):
     return pages
 
 
-result = extract_text_from_pdf('../../uploads/database_system.pdf')
-print(result)
