@@ -8,3 +8,6 @@ __pycache__
 ### files 
 uploads/
 tests/
+
+# vs code 
+.vscode/
