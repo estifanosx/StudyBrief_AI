@@ -1,4 +1,4 @@
-def build_propmt(question,retrived_chunks):
+def build_prompt(question,retrived_chunks):
     context ='\n' .join(retrived_chunks)
     prompt = f"""
         Instruction:
