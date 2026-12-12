@@ -4,7 +4,7 @@ from backend.rag.vector_db import collection
 def retrieve_chunks(question):
 
     question_embedding = generate_embedding([question])
- # based on user question find the most similarity search
+ # based on user question find the most similarity search using vector
     results = collection.query(
         query_embeddings=question_embedding, 
         n_results=3
