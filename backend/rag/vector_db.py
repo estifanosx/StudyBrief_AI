@@ -17,7 +17,7 @@ collection = client.get_or_create_collection(
 
 def store_chunks(chunks, embeddings, metadatas, ids):
 
-    
+   
     if not (
         len(chunks) == len(embeddings) == len(metadatas) == len(ids)
     ):
@@ -28,7 +28,7 @@ def store_chunks(chunks, embeddings, metadatas, ids):
     if not chunks:
         raise ValueError("No chunks provided.")
 
-   
+  
     collection.add(
         documents=chunks,
         embeddings=embeddings,
@@ -37,3 +37,4 @@ def store_chunks(chunks, embeddings, metadatas, ids):
     )
 
     print(f"Successfully stored {len(chunks)} chunks.")
+  
