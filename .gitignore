@@ -13,4 +13,5 @@ tests/
 .vscode/
 # vector databse 
 chromadb/
+studybrief_vector_store/
 
