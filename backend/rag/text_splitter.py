@@ -1,4 +1,4 @@
-def text_extracter (text , chunk_size=10 , overlap =5 ):
+def text_extracter (text , chunk_size=100 , overlap =20 ):
     words = text.split()
     chunks = []
     start = 0
