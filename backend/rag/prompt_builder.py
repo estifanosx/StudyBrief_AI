@@ -1,16 +1,20 @@
-def build_prompt(question,retrived_chunks):
-    context ='\n' .join(retrived_chunks)
-    prompt = f"""
-       Instruction:
-        Answer the user's question using the provided context.
-        You may paraphrase and explain information from the context.
-        If the context does not contain enough information to answer,
-        say "I don't know."
+def build_prompt(question, retrieved_chunks):
+    context = "\n\n".join(
+        f"[{i}] {chunk.strip()}"
+        for i, chunk in enumerate(retrieved_chunks, start=1)
+    )
 
-        Context:
-        {context}
+    return f"""Answer the question using only the context below.
 
-        Question:
-        {question}
-        """
-    return prompt
+Rules:
+- Answer exactly what is asked. Put the answer in the first sentence.
+- Use at most 3 sentences, unless the question asks for steps or a list.
+- No introduction, no repeating the question, no extra background.
+- Never say "based on the context".
+- If the answer is not in the context, reply only: I don't know.
+
+Context:
+{context}
+
+Question: {question.strip()}
+Answer:"""
