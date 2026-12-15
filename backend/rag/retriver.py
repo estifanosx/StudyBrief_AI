@@ -1,15 +1,19 @@
 from backend.rag.embedding import generate_embedding
 from backend.rag.vector_db import collection
-
 def retrieve_chunks(question):
-
     question_embedding = generate_embedding([question])
- # based on user question find the most similarity search using vector
+
     results = collection.query(
-        query_embeddings=question_embedding, 
+        query_embeddings=question_embedding,
         n_results=3
     )
 
-    retrieved_chunks = results["documents"][0]
+    print("RETRIEVED DOCUMENTS:")
+    for index, document in enumerate(results["documents"][0]):
+        print(f"\nChunk {index + 1}:")
+        print(document)
 
-    return retrieved_chunks
+    print("\nMETADATA:")
+    print(results["metadatas"][0])
+
+    return results["documents"][0]
