@@ -8,7 +8,7 @@ __pycache__
 ### files 
 uploads/
 tests/
-
+test_uploads/
 # vs code 
 .vscode/
 # vector databse 
