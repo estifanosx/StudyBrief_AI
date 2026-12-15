@@ -1,4 +1,6 @@
+
 import pymupdf
+import re
 from pathlib import Path
 
 
@@ -15,14 +17,29 @@ def extract_text_from_pdf(file_path):
 
     with pymupdf.open(file_path) as pdf:
         for page_number, page in enumerate(pdf, start=1):
+
             text = page.get_text("text")
 
-            if text.strip():
+            
+            text = re.sub(r"[ \t]+", " ", text)
+
+         
+            text = re.sub(
+                r"(?m)^\s*(?:Page\s+)?\d+(?:\s+of\s+\d+)?\s*$",
+                "",
+                text,
+                flags=re.IGNORECASE
+            )
+
+       
+            text = re.sub(r"\n{3,}", "\n\n", text)
+
+            text = text.strip()
+
+            if text:
                 pages.append({
                     "page_number": page_number,
-                    "text": text.strip()
+                    "text": text
                 })
 
     return pages
-
-
