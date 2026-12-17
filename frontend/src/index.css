@@ -11,7 +11,8 @@
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   --bg: #0b1020;
-  --surface: #151d31;
+  --surface: rgb(21 29 49 / 0.72);
+  --solid: #151d31;
   --primary: #8b5cf6;
   --primary-strong: #7c3aed; /* darker so white text stays readable */
   --secondary: #38bdf8;
@@ -21,10 +22,32 @@
   --danger: #fca5a5;
   --border: rgb(255 255 255 / 0.08);
   --tint: rgb(139 92 246 / 0.14);
+  --glow: rgb(139 92 246 / 0.22);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f8ff;
+  --surface: rgb(255 255 255 / 0.82);
+  --solid: #fff;
+  --text: #172033;
+  --muted: #566179;
+  --secondary: #0369a1;
+  --success: #15803d;
+  --danger: #b91c1c;
+  --border: rgb(23 32 51 / 0.12);
+  --glow: rgb(56 189 248 / 0.2);
 }
 body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100vh;
+  background:
+    radial-gradient(60rem 40rem at 80% -10%, var(--glow), transparent),
+    radial-gradient(
+      50rem 35rem at 0% 110%,
+      rgb(56 130 246 / 0.14),
+      transparent
+    ),
+    var(--bg) fixed;
   color: var(--text);
 }
 button,
