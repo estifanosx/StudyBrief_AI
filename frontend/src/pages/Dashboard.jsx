@@ -118,6 +118,7 @@ export default function Dashboard({ email, welcome, onLogout }) {
         </div>
         <div className="view" hidden={view !== "chat"}>
           <ChatPanel
+            active={view === "chat"}
             request={ask}
             hasDocuments={documents.length > 0}
             onNavigate={navigate}
