@@ -6,6 +6,7 @@ const paths = {
   upload: "M12 16V4M7 9l5-5 5 5M4 17v3h16v-3",
   logout: "M9 21H4V3h5M16 17l5-5-5-5M21 12H9",
   send: "M12 19V5M5 12l7-7 7 7",
+  quiz: "M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11",
   menu: "M4 6h16M4 12h16M4 18h16",
 };
 
