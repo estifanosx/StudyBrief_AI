@@ -16,6 +16,7 @@ export default function Sidebar({
         {[
           ["chat", "Chat"],
           ["documents", "Documents"],
+          ["quiz", "Quiz"],
         ].map(([id, label]) => (
           <button
             key={id}
@@ -23,7 +24,7 @@ export default function Sidebar({
             aria-current={view === id ? "page" : undefined}
             onClick={() => onNavigate(id)}
           >
-            <Icon name={id === "chat" ? "chat" : "file"} />
+            <Icon name={id === "documents" ? "file" : id} />
             {label}
           </button>
         ))}
