@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from backend.agent.agent import agent
+from backend.agent.agent import create_study_agent
 from backend.auth.dependencies import get_current_user
 from backend.auth.model import User
 
@@ -18,6 +18,8 @@ def ask_agent(
     request: AgentQuestion,
     current_user: User = Depends(get_current_user)
 ):
+    agent = create_study_agent(current_user.id)
+
     response = agent.invoke({
         "messages": [
             {
