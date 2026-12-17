@@ -1,8 +1,10 @@
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from backend.agent.agent import agent
+from backend.auth.dependencies import get_current_user
+from backend.auth.model import User
 
 router = APIRouter()
 
@@ -12,7 +14,10 @@ class AgentQuestion(BaseModel):
 
 
 @router.post("/agent/ask")
-def ask_agent(request: AgentQuestion):
+def ask_agent(
+    request: AgentQuestion,
+    current_user: User = Depends(get_current_user)
+):
     response = agent.invoke({
         "messages": [
             {
