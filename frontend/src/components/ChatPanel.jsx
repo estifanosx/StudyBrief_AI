@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { askAgent } from "../api/study";
 import Icon from "./Icons";
+import useVoiceInput from "./useVoiceInput";
 
 const actions = [
   ["Summarize this PDF", "Summarize the main points of my uploaded PDF."],
@@ -9,12 +10,22 @@ const actions = [
   ["Find Key Concepts", "List the key concepts in my uploaded documents."],
 ];
 
-export default function ChatPanel({ request, hasDocuments, onNavigate }) {
+export default function ChatPanel({
+  active,
+  request,
+  hasDocuments,
+  onNavigate,
+}) {
   const inputRef = useRef(null);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
   const endRef = useRef(null);
+  const voice = useVoiceInput(question, setQuestion);
+
+  useEffect(() => {
+    if (!active) voice.cancel(); // never keep recording on another page
+  }, [active]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -37,6 +48,7 @@ export default function ChatPanel({ request, hasDocuments, onNavigate }) {
   }
 
   async function send(text) {
+    voice.cancel();
     add({ role: "user", content: text });
     setQuestion("");
     setBusy(true);
@@ -128,12 +140,32 @@ export default function ChatPanel({ request, hasDocuments, onNavigate }) {
           </button>
           <input
             ref={inputRef}
+            readOnly={voice.listening}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask anything about your study materials..."
             aria-label="Your question"
             autoComplete="off"
           />
+          <button
+            type="button"
+            className={`attach mic ${voice.listening ? "listening" : ""}`}
+            disabled={!voice.supported}
+            aria-pressed={voice.listening}
+            aria-label={
+              voice.listening ? "Stop voice input" : "Start voice input"
+            }
+            title={
+              !voice.supported
+                ? "Voice input isn’t supported in this browser"
+                : voice.listening
+                  ? "Stop voice input"
+                  : "Ask by voice"
+            }
+            onClick={voice.listening ? voice.stop : voice.start}
+          >
+            <Icon name={voice.listening ? "stop" : "mic"} />
+          </button>
           <button
             className="btn send"
             aria-label="Send"
@@ -142,6 +174,16 @@ export default function ChatPanel({ request, hasDocuments, onNavigate }) {
             <Icon name="send" />
           </button>
         </div>
+        <p
+          className={`voice-status ${voice.error ? "error" : ""}`}
+          role="status"
+        >
+          {!voice.supported
+            ? "Voice input isn’t supported in this browser. You can still type."
+            : voice.listening
+              ? "Listening… speak now, then press stop."
+              : voice.error}
+        </p>
       </form>
     </div>
   );
