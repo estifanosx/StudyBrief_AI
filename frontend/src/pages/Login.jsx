@@ -2,6 +2,7 @@ import { useState } from "react";
 import AuthLayout, { Field, Notice } from "../components/AuthLayout";
 import { login } from "../api/auth";
 import { session } from "../api/client";
+import { speak, WELCOME } from "../speech/speech";
 
 export default function Login({ go, onLogin, notice, email: initial = "" }) {
   const [email, setEmail] = useState(initial);
@@ -17,6 +18,7 @@ export default function Login({ go, onLogin, notice, email: initial = "" }) {
       const data = await login(email.trim(), password);
       if (!data?.access_token) throw new Error("No access token was returned.");
       session.save(data.access_token, email.trim());
+      speak(WELCOME); // only reached once the token is stored
       onLogin(email.trim());
     } catch (err) {
       setError(err.message);
