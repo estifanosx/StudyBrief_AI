@@ -1,4 +1,4 @@
-// Lucide-style inline icons, so no icon library is needed.
+
 const paths = {
   spark: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z",
   chat: "M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
@@ -20,6 +20,10 @@ const paths = {
   user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21a8 8 0 0 1 16 0",
   mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
   stop: "M7 7h10v10H7z",
+  speaker:
+    "M11 5L6 9H3v6h3l5 4zM15.500 8.500a5 5 0 0 1 0 7M18.500 5.500a9 9 0 0 1 0 13",
+  play: "M8 5l11 7-11 7z",
+  pause: "M8 5v14M16 5v14",
   menu: "M4 6h16M4 12h16M4 18h16",
 };
 
