@@ -1,10 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import UploadPanel from "../components/UploadPanel";
 import ChatPanel from "../components/ChatPanel";
+import QuizPanel from "../components/QuizPanel";
+import { Notice } from "../components/AuthLayout";
+import { WELCOME } from "../speech/speech";
 import Icon from "../components/Icons";
 
-export default function Dashboard({ email, onLogout }) {
+export default function Dashboard({ email, welcome, onLogout }) {
+  const [showWelcome, setShowWelcome] = useState(welcome);
+  useEffect(() => {
+    const timer = setTimeout(() => setShowWelcome(false), 5000);
+    return () => clearTimeout(timer);
+  }, []);
   const storageKey = `documents:${email}`;
   const [view, setView] = useState("chat");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -52,7 +60,9 @@ export default function Dashboard({ email, onLogout }) {
           >
             <Icon name="menu" />
           </button>
-          <h1>{view === "chat" ? "Chat" : "Documents"}</h1>
+          <h1>
+            {{ chat: "Chat", documents: "Documents", quiz: "Quiz" }[view]}
+          </h1>
           {view === "chat" && (
             <button
               className="btn secondary"
@@ -63,12 +73,20 @@ export default function Dashboard({ email, onLogout }) {
             </button>
           )}
         </header>
+        {showWelcome && (
+          <div className="welcome column">
+            <Notice type="success">{WELCOME}</Notice>
+          </div>
+        )}
         {/* Both stay mounted so switching views keeps chat and upload state. */}
         <div className="view" hidden={view !== "chat"}>
           <ChatPanel />
         </div>
         <div className="view scroll" hidden={view !== "documents"}>
           <UploadPanel documents={documents} onUploaded={addDocument} />
+        </div>
+        <div className="view scroll" hidden={view !== "quiz"}>
+          <QuizPanel />
         </div>
       </main>
     </div>
