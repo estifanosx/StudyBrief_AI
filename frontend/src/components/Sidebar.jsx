@@ -1,62 +1,53 @@
 import { Brand } from "./AuthLayout";
 import Icon from "./Icons";
 
-export default function Sidebar({
-  open,
-  view,
-  onNavigate,
-  documents,
-  email,
-  onLogout,
-}) {
+const links = [
+  ["chat", "Chat", "chat"],
+  ["documents", "My Documents", "file"],
+  ["upload", "Upload PDF", "upload"],
+  ["quiz", "Quizzes", "quiz"],
+  ["settings", "Settings", "settings"],
+];
+
+export default function Sidebar({ open, view, onNavigate, email, onLogout }) {
+  const name = email.split("@")[0];
+  function go(event, id) {
+    event.currentTarget.closest("details")?.removeAttribute("open");
+    onNavigate(id);
+  }
   return (
     <aside className={`sidebar ${open ? "open" : ""}`}>
       <Brand />
       <nav>
-        {[
-          ["chat", "Chat"],
-          ["documents", "Documents"],
-          ["quiz", "Quiz"],
-        ].map(([id, label]) => (
+        {links.map(([id, label, icon]) => (
           <button
             key={id}
             className="nav"
             aria-current={view === id ? "page" : undefined}
             onClick={() => onNavigate(id)}
           >
-            <Icon name={id === "documents" ? "file" : id} />
+            <Icon name={icon} />
             {label}
           </button>
         ))}
       </nav>
-      <section className="sidebar-docs">
-        <h2>Uploaded documents</h2>
-        {documents.length === 0 && (
-          <p className="muted">Nothing uploaded yet.</p>
-        )}
-        <ul>
-          {documents.map((name) => (
-            <li key={name} title={name}>
-              <Icon name="file" size={15} />
-              <span>{name}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <div className="profile">
-        <b className="avatar" aria-hidden="true">
-          {email[0].toUpperCase()}
-        </b>
-        <span title={email}>{email}</span>
-        <button
-          className="link"
-          onClick={onLogout}
-          aria-label="Log out"
-          title="Log out"
-        >
-          <Icon name="logout" />
-        </button>
-      </div>
+      <details className="profile">
+        <summary>
+          <b className="avatar">{name[0]?.toUpperCase()}</b>
+          <span>{name}</span>
+        </summary>
+        <div className="menu-list">
+          <small>{email}</small>
+          <button className="nav" onClick={(e) => go(e, "settings")}>
+            <Icon name="settings" />
+            Profile and settings
+          </button>
+          <button className="nav" onClick={onLogout}>
+            <Icon name="logout" />
+            Log out
+          </button>
+        </div>
+      </details>
     </aside>
   );
 }
