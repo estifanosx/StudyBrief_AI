@@ -18,7 +18,7 @@ def ask_question(
     data: QuestionRequest,
     current_user: User = Depends(get_current_user)
 ):
-    answer = answer_question(data.question)
+    answer = answer_question(data.question, current_user.id)
 
     return {
         "question": data.question,
