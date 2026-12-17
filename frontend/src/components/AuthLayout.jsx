@@ -17,9 +17,11 @@ export function Brand() {
   return (
     <div className="brand">
       <span className="logo">
-        <Icon name="spark" />
-      </span>{" "}
-      StudyBrief AI
+        <Icon name="cap" />
+      </span>
+      <span>
+        StudyBrief AI<small>Learn Smarter, Study Better</small>
+      </span>
     </div>
   );
 }
