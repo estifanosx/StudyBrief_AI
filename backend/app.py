@@ -6,7 +6,7 @@ from backend.routes.upload import router as upload_document
 from backend.routes.question import router as ask_question
 from backend.routes.agent import router as agent_router
 from backend.auth.routes import router as auth_router
-
+from backend.routes.quiz import router as quiz_router
 
 app = FastAPI()
 
@@ -25,6 +25,7 @@ app.add_middleware(
 app.include_router(upload_document)
 app.include_router(ask_question)
 app.include_router(agent_router)
+app.include_router(quiz_router)
 
 
 app.include_router(auth_router)
