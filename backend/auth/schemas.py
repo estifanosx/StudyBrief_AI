@@ -15,3 +15,6 @@ class VerifyOTPRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
+class ResendOTPRequest(BaseModel):
+    email: EmailStr
