@@ -2,14 +2,19 @@ import { useRef, useState } from "react";
 import { uploadPdf } from "../api/study";
 import { Notice } from "./AuthLayout";
 import Icon from "./Icons";
+import { describe } from "./DashboardCards";
 
-export default function UploadPanel({ documents, onUploaded }) {
+export default function UploadPanel({
+  documents,
+  showForm,
+  onNavigate,
+  onUploaded,
+}) {
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState({});
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
-  const [meta, setMeta] = useState({});
 
   function drop(event) {
     event.preventDefault();
@@ -39,8 +44,7 @@ export default function UploadPanel({ documents, onUploaded }) {
       ]
         .filter(Boolean)
         .join(", ");
-      onUploaded(name);
-      setMeta((previous) => ({ ...previous, [name]: details }));
+      onUploaded({ name, size: file.size, pages });
       setStatus({
         type: "success",
         text: `${name} uploaded successfully${details ? ` (${details})` : ""}.`,
@@ -55,7 +59,7 @@ export default function UploadPanel({ documents, onUploaded }) {
 
   return (
     <div className="column">
-      <form className="upload" onSubmit={upload}>
+      <form className="upload" hidden={!showForm} onSubmit={upload}>
         <h2>Your study library</h2>
         <p className="muted">Add a PDF, then ask about it in Chat.</p>
         <label
@@ -91,18 +95,27 @@ export default function UploadPanel({ documents, onUploaded }) {
           </p>
         ) : (
           <ul className="doc-list">
-            {documents.map((name) => (
-              <li key={name}>
+            {documents.map((d) => (
+              <li key={d.name}>
                 <span className="pdf">
                   <Icon name="file" size={22} />
                 </span>
                 <div>
-                  <strong>{name}</strong>
-                  <small>{meta[name] || "PDF document"}</small>
+                  <strong>{d.name}</strong>
+                  <small>{describe(d)}</small>
                 </div>
               </li>
             ))}
           </ul>
+        )}
+        {!showForm && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => onNavigate("upload")}
+          >
+            Upload PDF
+          </button>
         )}
       </section>
     </div>
