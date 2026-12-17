@@ -33,6 +33,7 @@ def store_chunks(chunks, embeddings, metadatas, ids):
 
 
 def inspect_collection():
+
     results = collection.get(
         include=["documents", "metadatas"]
     )
@@ -45,8 +46,15 @@ def inspect_collection():
         print(f"METADATA: {results['metadatas'][i]}")
 
 
-def delete_document(filename):
+def delete_document(filename, user_id):
+
     collection.delete(
-        where={"filename": filename}
+        where={
+            "$and": [
+                {"filename": filename},
+                {"user_id": user_id}
+            ]
+        }
     )
-    print(f"Deleted records for {filename}")
+
+    print(f"Deleted records for {filename}, user {user_id}")
