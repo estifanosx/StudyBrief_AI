@@ -7,7 +7,7 @@ from backend.rag.retriver import retrieve_chunks
 
 
 def generate_quiz(user_id: int):
-    # 1. Retrieve the user's study material
+
     chunks = retrieve_chunks(
         "Generate a comprehensive quiz covering the main concepts in my uploaded documents.",
         user_id
@@ -16,13 +16,10 @@ def generate_quiz(user_id: int):
     if not chunks:
         raise ValueError("No relevant study material found.")
 
-    # 2. Prepare the context
     context = "\n\n".join(chunks)
 
-    # 3. Request structured output from the LLM
     structured_llm = llm.with_structured_output(QuizGeneration)
 
-    # 4. Generate five questions
     quiz = structured_llm.invoke(
         f"""
         You are an educational quiz generator.
@@ -38,12 +35,19 @@ def generate_quiz(user_id: int):
         - Test understanding, not just memorization.
         - Do not introduce facts outside the study material.
 
+        Topic classification requirements:
+        - Assign every question one clear topic based on the study material.
+        - Use concise topic names, such as "Database Fundamentals",
+          "SQL", "RAG Architecture", or "Vector Databases".
+        - Reuse the same topic name for questions testing the same subject.
+        - Do not create a different topic for every question.
+        - Include the topic field in every generated question.
+
         STUDY MATERIAL:
         {context}
         """
     )
 
-    # 5. Save the generated quiz in SQLite
     db = SessionLocal()
 
     try:
@@ -68,4 +72,4 @@ def generate_quiz(user_id: int):
     finally:
         db.close()
 
-    return quiz
+    return saved_quiz
