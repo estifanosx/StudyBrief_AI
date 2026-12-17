@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { askAgent } from "../api/study";
 import Icon from "./Icons";
 
-export default function ChatPanel() {
+const actions = [
+  ["Summarize this PDF", "Summarize the main points of my uploaded PDF."],
+  ["Create a Quiz"],
+  ["Explain this Topic", "Using my documents, explain this topic simply: "],
+  ["Find Key Concepts", "List the key concepts in my uploaded documents."],
+];
+
+export default function ChatPanel({ hasDocuments, onNavigate }) {
+  const inputRef = useRef(null);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -34,30 +42,38 @@ export default function ChatPanel() {
   }
 
   return (
-    <>
+    <div className={`view chat ${messages.length ? "" : "fresh"}`}>
       <div className="messages" aria-live="polite">
         <div className="column">
           {messages.length === 0 && (
             <div className="empty">
               <span className="logo large">
-                <Icon name="spark" size={28} />
+                <Icon name="cap" size={38} />
               </span>
-              <h2>What are you studying?</h2>
+              <h2>Welcome to StudyBrief AI</h2>
               <p className="muted">
-                StudyBrief AI answers from the PDFs you upload.
+                Your intelligent study companion powered by AI
               </p>
+              {!hasDocuments && (
+                <p className="muted">
+                  No documents yet.{" "}
+                  <button className="link" onClick={() => onNavigate("upload")}>
+                    Upload your first PDF
+                  </button>
+                </p>
+              )}
               <div className="suggestions">
-                {[
-                  "Summarize the key ideas in my documents",
-                  "Explain the hardest concept in my notes",
-                  "Quote the main definitions in my PDFs",
-                ].map((s) => (
+                {actions.map(([label, prompt]) => (
                   <button
-                    key={s}
+                    key={label}
                     className="btn secondary"
-                    onClick={() => setQuestion(s)}
+                    onClick={() => {
+                      if (!prompt) return onNavigate("quiz");
+                      setQuestion(prompt);
+                      inputRef.current.focus();
+                    }}
                   >
-                    {s}
+                    {label}
                   </button>
                 ))}
               </div>
@@ -88,10 +104,20 @@ export default function ChatPanel() {
       </div>
       <form className="composer column" onSubmit={ask}>
         <div className="composer-box">
+          <button
+            type="button"
+            className="attach"
+            aria-label="Upload a PDF"
+            title="Upload a PDF"
+            onClick={() => onNavigate("upload")}
+          >
+            <Icon name="clip" />
+          </button>
           <input
+            ref={inputRef}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask about your documents"
+            placeholder="Ask anything about your study materials..."
             aria-label="Your question"
             autoComplete="off"
           />
@@ -104,6 +130,6 @@ export default function ChatPanel() {
           </button>
         </div>
       </form>
-    </>
+    </div>
   );
 }
