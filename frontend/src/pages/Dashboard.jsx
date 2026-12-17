@@ -3,13 +3,14 @@ import Sidebar from "../components/Sidebar";
 import UploadPanel from "../components/UploadPanel";
 import ChatPanel from "../components/ChatPanel";
 import QuizPanel from "../components/QuizPanel";
-import DashboardCards from "../components/DashboardCards";
+import Home from "../components/Home";
 import { Notice } from "../components/AuthLayout";
 import Icon from "../components/Icons";
 import { applyTheme, savedTheme } from "../theme";
 
 const titles = {
-  chat: "Home",
+  home: "Dashboard",
+  chat: "AI Tutor",
   documents: "My Documents",
   upload: "Upload PDF",
   quiz: "Quizzes",
@@ -33,7 +34,7 @@ function useStored(key, fallback) {
 }
 
 export default function Dashboard({ email, welcome, onLogout }) {
-  const [view, setView] = useState("chat");
+  const [view, setView] = useState("home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState(savedTheme);
   const [documents, setDocuments] = useStored(`docs:${email}`, []);
@@ -50,6 +51,13 @@ export default function Dashboard({ email, welcome, onLogout }) {
     setMenuOpen(false);
   }
 
+  const [ask, setAsk] = useState(null);
+
+  function askTutor(text) {
+    setAsk({ id: Date.now(), text });
+    navigate("chat");
+  }
+
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
     applyTheme(next);
@@ -63,6 +71,7 @@ export default function Dashboard({ email, welcome, onLogout }) {
       <Sidebar
         open={menuOpen}
         view={view}
+        documents={documents}
         onNavigate={navigate}
         email={email}
         onLogout={onLogout}
@@ -98,14 +107,19 @@ export default function Dashboard({ email, welcome, onLogout }) {
           </div>
         )}
         {/* Views stay mounted so chat, upload and quiz state survive navigation. */}
-        <div className="home" hidden={view !== "chat"}>
-          <ChatPanel
-            hasDocuments={documents.length > 0}
-            onNavigate={navigate}
-          />
-          <DashboardCards
+        <div className="view scroll" hidden={view !== "home"}>
+          <Home
+            name={email.split("@")[0]}
             documents={documents}
             quizzes={quizzes}
+            onNavigate={navigate}
+            onAsk={askTutor}
+          />
+        </div>
+        <div className="view" hidden={view !== "chat"}>
+          <ChatPanel
+            request={ask}
+            hasDocuments={documents.length > 0}
             onNavigate={navigate}
           />
         </div>
