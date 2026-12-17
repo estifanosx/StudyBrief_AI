@@ -11,6 +11,47 @@ const ranks = [
   [0, "Keep Practicing"],
 ];
 
+// Colors only: the status text itself always comes from the backend.
+const statusStyles = { Strong: "strong", "Needs improvement": "weak" };
+
+function TopicPerformance({ topics }) {
+  return (
+    <section className="quiz-card" aria-labelledby="topics-title">
+      <h2 id="topics-title">Topic Performance</h2>
+      {!Array.isArray(topics) || topics.length === 0 ? (
+        <p className="muted">No topic analysis is available for this quiz.</p>
+      ) : (
+        <ul className="topics">
+          {topics.map((t) => (
+            <li key={t.topic} className={statusStyles[t.status] || "neutral"}>
+              <div className="topic-row">
+                <strong>{t.topic}</strong>
+                <b>{t.percentage}%</b>
+              </div>
+              <div
+                className="bar"
+                role="progressbar"
+                aria-label={`${t.topic} accuracy`}
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow={t.percentage}
+              >
+                <i style={{ width: `${t.percentage}%` }} />
+              </div>
+              <div className="topic-row">
+                <span className="muted">
+                  {t.correct_answers} of {t.total_questions} correct
+                </span>
+                <span className="badge">{t.status}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function QuizPanel() {
   const [current, setCurrent] = useState(0);
   const [quiz, setQuiz] = useState(null);
@@ -94,6 +135,7 @@ export default function QuizPanel() {
           <h2>{rank}</h2>
           <p className="muted">{result.percentage}% correct</p>
         </div>
+        <TopicPerformance topics={result.topic_analysis} />
         {result.results.map((r) => {
           const q = quiz.questions[Number(r.question_id) - 1];
           return (
