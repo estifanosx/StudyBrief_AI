@@ -9,7 +9,7 @@ const actions = [
   ["Find Key Concepts", "List the key concepts in my uploaded documents."],
 ];
 
-export default function ChatPanel({ hasDocuments, onNavigate }) {
+export default function ChatPanel({ request, hasDocuments, onNavigate }) {
   const inputRef = useRef(null);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
@@ -22,10 +22,21 @@ export default function ChatPanel({ hasDocuments, onNavigate }) {
 
   const add = (message) => setMessages((previous) => [...previous, message]);
 
-  async function ask(event) {
+  // Questions typed on the dashboard go through this same chat.
+  const handled = useRef(null);
+  useEffect(() => {
+    if (!request || handled.current === request.id) return;
+    handled.current = request.id;
+    if (busy) setQuestion(request.text);
+    else send(request.text);
+  }, [request]);
+
+  function ask(event) {
     event.preventDefault();
-    const text = question.trim();
-    if (!text || busy) return;
+    if (question.trim() && !busy) send(question.trim());
+  }
+
+  async function send(text) {
     add({ role: "user", content: text });
     setQuestion("");
     setBusy(true);
@@ -50,9 +61,9 @@ export default function ChatPanel({ hasDocuments, onNavigate }) {
               <span className="logo large">
                 <Icon name="cap" size={38} />
               </span>
-              <h2>Welcome to StudyBrief AI</h2>
+              <h2>Your AI Tutor</h2>
               <p className="muted">
-                Your intelligent study companion powered by AI
+                Ask a question or start with a suggestion.
               </p>
               {!hasDocuments && (
                 <p className="muted">
@@ -85,7 +96,9 @@ export default function ChatPanel({ hasDocuments, onNavigate }) {
               className={`message ${m.role} ${m.error ? "error" : ""}`}
             >
               <strong>
-                {m.role === "assistant" && <Icon name="spark" size={14} />}
+                <span className="who">
+                  <Icon name={m.role === "user" ? "user" : "spark"} size={14} />
+                </span>
                 {m.role === "user" ? "You" : "StudyBrief AI"}
               </strong>
               <p>{m.content}</p>
