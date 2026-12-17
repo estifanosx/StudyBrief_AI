@@ -1,13 +1,9 @@
-
 from datetime import datetime
 
 from sqlalchemy import String, Boolean, ForeignKey, DateTime, Integer
-
-from sqlalchemy import String, Boolean
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.auth.database import Base
-
 
 class User(Base):
     __tablename__ = "users"
