@@ -15,4 +15,9 @@ test_uploads/
 chromadb/
 studybrief_vector_store/
 
+#sql lite db
+
+*.db
+*.db-shm
+*.db-wal
 notes.md
