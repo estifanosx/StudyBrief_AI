@@ -7,11 +7,10 @@ from backend.rag.embedding import generate_embedding
 from backend.rag.vector_db import store_chunks, delete_document
 
 
-def upload_pdf(file_path):
+def upload_pdf(file_path, user_id):
     file_path = Path(file_path)
 
-  
-    delete_document(file_path.name)
+    delete_document(file_path.name, user_id)
 
     pages = extract_text_from_pdf(file_path)
 
@@ -19,7 +18,6 @@ def upload_pdf(file_path):
     metadatas = []
     ids = []
 
-   
     for page in pages:
         page_number = page["page_number"]
 
@@ -30,16 +28,15 @@ def upload_pdf(file_path):
 
             metadatas.append({
                 "filename": file_path.name,
-                "page_number": page_number
+                "page_number": page_number,
+                "user_id": user_id
             })
 
             ids.append(
-                f"{file_path.name}_page_{page_number}_chunk_{len(chunks)}"
+                f"user_{user_id}_{file_path.name}_page_{page_number}_chunk_{len(chunks)}"
             )
 
-  
     embeddings = generate_embedding(chunks)
-
 
     store_chunks(
         chunks,
@@ -48,7 +45,6 @@ def upload_pdf(file_path):
         ids
     )
 
-    # 5
     return {
         "filename": file_path.name,
         "pages": len(pages),
