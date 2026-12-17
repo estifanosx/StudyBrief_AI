@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
@@ -11,6 +10,7 @@ router = APIRouter()
 
 class QuestionRequest(BaseModel):
     question: str
+    language: str = "English"
 
 
 @router.post("/ask")
