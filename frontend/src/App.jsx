@@ -9,10 +9,12 @@ import "./App.css";
 export default function App() {
   const [email, setEmail] = useState(session.token ? session.email : "");
   const [screen, setScreen] = useState({ name: "login" });
+  const [welcome, setWelcome] = useState(false);
   const go = (name, props = {}) => setScreen({ name, ...props });
 
   function logout(notice) {
     session.clear();
+    setWelcome(false);
     setEmail("");
     go("login", { notice });
   }
@@ -24,7 +26,10 @@ export default function App() {
     return () => window.removeEventListener("auth:expired", expired);
   }, []);
 
-  if (email) return <Dashboard email={email} onLogout={() => logout()} />;
+  if (email)
+    return (
+      <Dashboard email={email} welcome={welcome} onLogout={() => logout()} />
+    );
   if (screen.name === "register") return <Register go={go} />;
   if (screen.name === "verify")
     return <VerifyEmail go={go} email={screen.email} />;
@@ -33,7 +38,10 @@ export default function App() {
       go={go}
       notice={screen.notice}
       email={screen.email}
-      onLogin={setEmail}
+      onLogin={(value) => {
+        setWelcome(true);
+        setEmail(value);
+      }}
     />
   );
 }
