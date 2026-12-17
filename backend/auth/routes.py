@@ -1,17 +1,25 @@
 
+import os
 from datetime import datetime, timedelta, timezone
 
+import jwt
+from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.auth.database import get_db
 from backend.auth.model import User, EmailVerification
-from backend.auth.schemas import RegisterRequest, VerifyOTPRequest
-from backend.auth.security import hash_password
+from backend.auth.schemas import (
+    RegisterRequest,
+    VerifyOTPRequest,
+    LoginRequest
+)
+from backend.auth.security import hash_password, verify_password
 from backend.auth.otp import generate_otp, hash_otp, verify_otp
 from backend.auth.email import send_otp_email
 
+load_dotenv()
 
 router = APIRouter(
     prefix="/auth",
@@ -19,20 +27,21 @@ router = APIRouter(
 )
 
 
+
+
+
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 async def register(
     request: RegisterRequest,
     db: Session = Depends(get_db)
 ):
-    result = db.execute(
+    existing_user = db.execute(
         select(User).where(User.email == request.email)
-    )
-
-    existing_user = result.scalar_one_or_none()
+    ).scalar_one_or_none()
 
     if existing_user:
         raise HTTPException(
-            status_code=409,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Email already registered"
         )
 
@@ -64,7 +73,7 @@ async def register(
     except Exception:
         db.rollback()
         raise HTTPException(
-            status_code=500,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not create account"
         )
 
@@ -73,7 +82,7 @@ async def register(
 
     except Exception:
         raise HTTPException(
-            status_code=502,
+            status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Account created, but email delivery failed."
         )
 
@@ -96,13 +105,13 @@ def verify_email(
 
     if not user:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
         )
 
     if user.is_verified:
         raise HTTPException(
-            status_code=400,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already verified"
         )
 
@@ -114,13 +123,13 @@ def verify_email(
 
     if not verification:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Verification code not found"
         )
 
     if verification.attempts >= 5:
         raise HTTPException(
-            status_code=429,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many attempts. Request a new OTP."
         )
 
@@ -131,7 +140,7 @@ def verify_email(
 
     if datetime.now(timezone.utc) > expires_at:
         raise HTTPException(
-            status_code=400,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="OTP expired. Request a new one."
         )
 
@@ -140,7 +149,7 @@ def verify_email(
         db.commit()
 
         raise HTTPException(
-            status_code=400,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect OTP"
         )
 
@@ -152,4 +161,59 @@ def verify_email(
         "message": "Email verified successfully!",
         "email": user.email,
         "is_verified": True
+    }
+
+
+
+@router.post("/login")
+def login(
+    request: LoginRequest,
+    db: Session = Depends(get_db)
+):
+    user = db.execute(
+        select(User).where(User.email == request.email)
+    ).scalar_one_or_none()
+
+    if not user or not verify_password(
+        request.password,
+        user.password_hash
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password"
+        )
+
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email first"
+        )
+
+    secret = os.getenv("JWT_SECRET")
+
+    if not secret:
+        raise RuntimeError("JWT_SECRET is missing from .env")
+
+    algorithm = os.getenv("JWT_ALGORITHM", "HS256")
+    expiration_minutes = int(os.getenv("JWT_EXPIRE_MINUTES", "60"))
+
+    expires_at = datetime.now(timezone.utc) + timedelta(
+        minutes=expiration_minutes
+    )
+
+    payload = {
+        "sub": str(user.id),
+        "exp": expires_at
+    }
+
+    access_token = jwt.encode(
+        payload,
+        secret,
+        algorithm=algorithm
+    )
+
+    return {
+        "message": "Login successful",
+        "access_token": access_token,
+        "token_type": "bearer"
     }
