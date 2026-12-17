@@ -13,7 +13,8 @@ from backend.auth.model import User, EmailVerification
 from backend.auth.schemas import (
     RegisterRequest,
     VerifyOTPRequest,
-    LoginRequest
+    LoginRequest,
+    ResendOTPRequest
 )
 from backend.auth.security import hash_password, verify_password
 from backend.auth.otp import generate_otp, hash_otp, verify_otp
@@ -25,8 +26,6 @@ router = APIRouter(
     prefix="/auth",
     tags=["Authentication"]
 )
-
-
 
 
 
@@ -90,6 +89,76 @@ async def register(
         "message": "Verification code sent to your email.",
         "user_id": new_user.id,
         "email": new_user.email
+    }
+
+
+
+@router.post("/resend-otp")
+async def resend_otp(
+    request: ResendOTPRequest,
+    db: Session = Depends(get_db)
+):
+    user = db.execute(
+        select(User).where(User.email == request.email)
+    ).scalar_one_or_none()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+
+    if user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email already verified"
+        )
+
+    verification = db.execute(
+        select(EmailVerification).where(
+            EmailVerification.user_id == user.id
+        )
+    ).scalar_one_or_none()
+
+    if not verification:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Verification record not found"
+        )
+
+    now = datetime.now(timezone.utc)
+
+    expires_at = verification.expires_at
+
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+    if now < expires_at:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Please wait until your current OTP expires."
+        )
+
+    otp = generate_otp()
+
+    verification.otp_hash = hash_otp(otp)
+    verification.expires_at = now + timedelta(minutes=5)
+    verification.attempts = 0
+
+    try:
+        await send_otp_email(user.email, otp)
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not resend verification email."
+        )
+
+    return {
+        "message": "A new verification code has been sent.",
+        "email": user.email
     }
 
 
@@ -162,7 +231,6 @@ def verify_email(
         "email": user.email,
         "is_verified": True
     }
-
 
 
 @router.post("/login")
