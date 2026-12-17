@@ -1,8 +1,13 @@
+
 from langchain.tools import tool
 from backend.rag.retriver import retrieve_chunks
 
 
-@tool
-def search_documents(question: str):
-    """Search uploaded study documents for information relevant to the user's question."""
-    return retrieve_chunks(question)
+def create_search_documents_tool(user_id: int):
+
+    @tool
+    def search_documents(question: str):
+        """Search the authenticated user's uploaded study documents."""
+        return retrieve_chunks(question, user_id)
+
+    return search_documents
