@@ -10,6 +10,7 @@ from backend.auth.model import User, EmailVerification
 from backend.auth.schemas import RegisterRequest
 from backend.auth.security import hash_password
 from backend.auth.otp import generate_otp, hash_otp
+from backend.auth.email import send_otp_email
 
 
 router = APIRouter(
@@ -19,7 +20,7 @@ router = APIRouter(
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
-def register(
+async def register(
     request: RegisterRequest,
     db: Session = Depends(get_db)
 ):
@@ -36,10 +37,10 @@ def register(
             detail="Email already registered"
         )
 
-
+    
     hashed_password = hash_password(request.password)
 
-   
+
     new_user = User(
         email=str(request.email),
         password_hash=hashed_password
@@ -47,15 +48,15 @@ def register(
 
     try:
         db.add(new_user)
-
-        
         db.flush()
 
        
         otp = generate_otp()
 
+     
         otp_digest = hash_otp(otp)
 
+        
         verification = EmailVerification(
             user_id=new_user.id,
             otp_hash=otp_digest,
@@ -77,8 +78,19 @@ def register(
             detail="Could not create account"
         )
 
+  
+    try:
+        await send_otp_email(new_user.email, otp)
+
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Account created, but email delivery failed. Please try resending the OTP."
+        )
+
+  
     return {
-        "message": "Account created. Email verification is required.",
+        "message": "Account created. Verification code sent to your email.",
         "user_id": new_user.id,
         "email": new_user.email
     }
