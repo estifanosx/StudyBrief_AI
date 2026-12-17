@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { askAgent } from "../api/study";
 import Icon from "./Icons";
 import useVoiceInput from "./useVoiceInput";
+import useReadAloud from "./useReadAloud";
+import ReadAloud from "./ReadAloud";
 
 const actions = [
   ["Summarize this PDF", "Summarize the main points of my uploaded PDF."],
@@ -22,9 +24,11 @@ export default function ChatPanel({
   const [busy, setBusy] = useState(false);
   const endRef = useRef(null);
   const voice = useVoiceInput(question, setQuestion);
+  const reader = useReadAloud();
 
   useEffect(() => {
     if (!active) voice.cancel(); // never keep recording on another page
+    if (!active) reader.stop();
   }, [active]);
 
   useEffect(() => {
@@ -114,6 +118,14 @@ export default function ChatPanel({
                 {m.role === "user" ? "You" : "StudyBrief AI"}
               </strong>
               <p>{m.content}</p>
+              {m.role === "assistant" && !m.error && (
+                <ReadAloud
+                  id={i}
+                  text={m.content}
+                  reader={reader}
+                  disabled={voice.listening}
+                />
+              )}
             </article>
           ))}
           {busy && (
@@ -162,7 +174,14 @@ export default function ChatPanel({
                   ? "Stop voice input"
                   : "Ask by voice"
             }
-            onClick={voice.listening ? voice.stop : voice.start}
+            onClick={
+              voice.listening
+                ? voice.stop
+                : () => {
+                    reader.stop();
+                    voice.start();
+                  }
+            }
           >
             <Icon name={voice.listening ? "stop" : "mic"} />
           </button>
@@ -182,7 +201,7 @@ export default function ChatPanel({
             ? "Voice input isn’t supported in this browser. You can still type."
             : voice.listening
               ? "Listening… speak now, then press stop."
-              : voice.error}
+              : voice.error || reader.error}
         </p>
       </form>
     </div>
