@@ -10,3 +10,8 @@ class RegisterRequest(BaseModel):
 class VerifyOTPRequest(BaseModel):
     email: EmailStr
     otp: str = Field(pattern=r"^\d{6}$")
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
