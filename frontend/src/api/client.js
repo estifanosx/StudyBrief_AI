@@ -1,6 +1,6 @@
 export const API_URL = "http://127.0.0.1:3000";
 
-
+// sessionStorage survives refresh and clears when the tab closes.
 export const session = {
   get token() {
     return sessionStorage.getItem("token");
@@ -18,7 +18,10 @@ export const session = {
   },
 };
 
-export async function request(path, { json, body, auth = true } = {}) {
+export async function request(
+  path,
+  { json, body, auth = true, method = "POST" } = {},
+) {
   const headers = {};
   if (json) headers["Content-Type"] = "application/json";
   if (auth && session.token) headers.Authorization = `Bearer ${session.token}`;
@@ -26,7 +29,7 @@ export async function request(path, { json, body, auth = true } = {}) {
   let response;
   try {
     response = await fetch(`${API_URL}${path}`, {
-      method: "POST",
+      method,
       headers,
       body: json ? JSON.stringify(json) : body,
     });
