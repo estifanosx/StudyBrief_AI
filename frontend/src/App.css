@@ -629,3 +629,50 @@ input.otp {
 .welcome {
   padding: 12px 20px 0;
 }
+.topics {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.topics li {
+  padding-top: 18px;
+  --tone: var(--muted);
+}
+.topics li.strong {
+  --tone: var(--success);
+}
+.topics li.weak {
+  --tone: #f59e0b;
+}
+.topic-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.topic-row strong {
+  font-size: 0.92rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bar {
+  height: 7px;
+  margin: 7px 0 4px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+}
+.badge {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--tone);
+  border: 1px solid var(--tone);
+  border-radius: 99px;
+  padding: 1px 9px;
+}
