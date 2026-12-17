@@ -2,14 +2,22 @@ import { Brand } from "./AuthLayout";
 import Icon from "./Icons";
 
 const links = [
-  ["chat", "Chat", "chat"],
+  ["home", "Dashboard", "home"],
+  ["chat", "AI Tutor", "chat"],
   ["documents", "My Documents", "file"],
   ["upload", "Upload PDF", "upload"],
   ["quiz", "Quizzes", "quiz"],
   ["settings", "Settings", "settings"],
 ];
 
-export default function Sidebar({ open, view, onNavigate, email, onLogout }) {
+export default function Sidebar({
+  open,
+  view,
+  documents,
+  onNavigate,
+  email,
+  onLogout,
+}) {
   const name = email.split("@")[0];
   function go(event, id) {
     event.currentTarget.closest("details")?.removeAttribute("open");
@@ -19,6 +27,7 @@ export default function Sidebar({ open, view, onNavigate, email, onLogout }) {
     <aside className={`sidebar ${open ? "open" : ""}`}>
       <Brand />
       <nav>
+        <h2>Workspace</h2>
         {links.map(([id, label, icon]) => (
           <button
             key={id}
@@ -30,6 +39,24 @@ export default function Sidebar({ open, view, onNavigate, email, onLogout }) {
             {label}
           </button>
         ))}
+        <h2>Recent files</h2>
+        {documents.length === 0 && <p className="muted">No recent documents</p>}
+        {documents.slice(0, 4).map((d) => (
+          <button
+            key={d.name}
+            className="nav file"
+            title={d.name}
+            onClick={() => onNavigate("documents")}
+          >
+            <Icon name="file" size={15} />
+            <span>{d.name}</span>
+          </button>
+        ))}
+        {documents.length > 0 && (
+          <button className="link" onClick={() => onNavigate("documents")}>
+            View all
+          </button>
+        )}
       </nav>
       <details className="profile">
         <summary>
