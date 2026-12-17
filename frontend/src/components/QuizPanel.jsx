@@ -52,7 +52,7 @@ function TopicPerformance({ topics }) {
   );
 }
 
-export default function QuizPanel() {
+export default function QuizPanel({ onSubmitted }) {
   const [current, setCurrent] = useState(0);
   const [quiz, setQuiz] = useState(null);
   const [answers, setAnswers] = useState({});
@@ -95,9 +95,10 @@ export default function QuizPanel() {
   function submit(event) {
     event.preventDefault();
     if (result || answered !== total) return;
-    run("submit", async () =>
-      setResult(await submitQuiz(quiz.quiz_id, answers)),
-    );
+    run("submit", async () => {
+      setResult(await submitQuiz(quiz.quiz_id, answers));
+      onSubmitted?.();
+    });
   }
 
   const total = quiz?.questions.length || 0;
