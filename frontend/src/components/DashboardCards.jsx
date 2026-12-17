@@ -4,6 +4,7 @@ export const describe = (d) =>
   [
     d.size && `${(d.size / 1048576).toFixed(1)} MB`,
     d.pages != null && `${d.pages} pages`,
+    d.date && new Date(d.date).toLocaleDateString(),
     "Processed",
   ]
     .filter(Boolean)
@@ -11,27 +12,30 @@ export const describe = (d) =>
 
 export default function DashboardCards({ documents, quizzes, onNavigate }) {
   return (
-    <aside className="cards">
+    <div className="cards">
       <section className="panel">
         <header>
-          <h3>Recent files</h3>
+          <h3>Recent documents</h3>
           <button className="link" onClick={() => onNavigate("documents")}>
             View all
           </button>
         </header>
         {documents.length === 0 ? (
-          <>
-            <p className="muted">Upload your first PDF to start studying.</p>
+          <div className="blank">
+            <h3>Your study workspace is waiting.</h3>
+            <p className="muted">
+              Upload your first PDF to start learning with AI.
+            </p>
             <button className="btn" onClick={() => onNavigate("upload")}>
               Upload PDF
             </button>
-          </>
+          </div>
         ) : (
           documents.slice(0, 4).map((d) => (
             <div className="recent" key={d.name}>
               <Icon name="file" size={22} />
               <div>
-                <strong>{d.name}</strong>
+                <strong title={d.name}>{d.name}</strong>
                 <small>{describe(d)}</small>
               </div>
             </div>
@@ -50,6 +54,6 @@ export default function DashboardCards({ documents, quizzes, onNavigate }) {
         </div>
         <small className="muted">Counted on this browser.</small>
       </section>
-    </aside>
+    </div>
   );
 }
