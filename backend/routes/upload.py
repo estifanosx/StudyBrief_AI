@@ -30,7 +30,7 @@ async def upload_document(
 
     file_path.write_bytes(file_content)
 
-    result = upload_pdf(file_path)
+    result = upload_pdf(file_path, current_user.id)
 
     return {
         "filename": filename,
