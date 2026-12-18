@@ -8,7 +8,7 @@ from backend.routes.agent import router as agent_router
 from backend.auth.routes import router as auth_router
 from backend.routes.quiz import router as quiz_router
 from backend.routes.flashcards import router as flashcards_router
-
+from backend.routes.conversations import router as conversations_router
 
 app = FastAPI()
 
@@ -36,7 +36,7 @@ app.include_router(agent_router)
 app.include_router(quiz_router)
 app.include_router(flashcards_router)
 app.include_router(auth_router)
-
+app.include_router(conversations_router)
 
 @app.get("/")
 def home():
