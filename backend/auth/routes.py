@@ -9,16 +9,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.auth.database import get_db
-from backend.auth.model import User, EmailVerification
+from backend.auth.model import User, EmailVerification, PasswordReset
 from backend.auth.schemas import (
     RegisterRequest,
     VerifyOTPRequest,
     LoginRequest,
-    ResendOTPRequest
+    ResendOTPRequest,
+    ForgotPasswordRequest,
+    ResetPasswordRequest
 )
 from backend.auth.security import hash_password, verify_password
 from backend.auth.otp import generate_otp, hash_otp, verify_otp
-from backend.auth.email import send_otp_email
+from backend.auth.email import send_otp_email, send_password_reset_email
 
 load_dotenv()
 
@@ -26,7 +28,6 @@ router = APIRouter(
     prefix="/auth",
     tags=["Authentication"]
 )
-
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -90,7 +91,6 @@ async def register(
         "user_id": new_user.id,
         "email": new_user.email
     }
-
 
 
 @router.post("/resend-otp")
@@ -161,6 +161,147 @@ async def resend_otp(
         "email": user.email
     }
 
+
+@router.post("/forgot-password")
+async def forgot_password(
+    request: ForgotPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    generic_response = {
+        "message": "If an account exists for that email, a password reset code has been sent."
+    }
+
+    user = db.execute(
+        select(User).where(User.email == request.email)
+    ).scalar_one_or_none()
+
+    if not user or not user.is_verified:
+        return generic_response
+
+    existing_reset = db.execute(
+        select(PasswordReset).where(
+            PasswordReset.user_id == user.id
+        )
+    ).scalar_one_or_none()
+
+    now = datetime.now(timezone.utc)
+
+    if existing_reset:
+        expires_at = existing_reset.expires_at
+
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+        if now < expires_at:
+            return generic_response
+
+    otp = generate_otp()
+
+    password_reset = existing_reset or PasswordReset(
+        user_id=user.id
+    )
+
+    password_reset.otp_hash = hash_otp(otp)
+    password_reset.expires_at = now + timedelta(minutes=5)
+    password_reset.attempts = 0
+
+    try:
+        db.add(password_reset)
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not process password reset request."
+        )
+
+    try:
+        await send_password_reset_email(user.email, otp)
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not send password reset email."
+        )
+
+    return generic_response
+
+
+@router.post("/reset-password")
+def reset_password(
+    request: ResetPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    user = db.execute(
+        select(User).where(User.email == request.email)
+    ).scalar_one_or_none()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired reset code."
+        )
+
+    password_reset = db.execute(
+        select(PasswordReset).where(
+            PasswordReset.user_id == user.id
+        )
+    ).scalar_one_or_none()
+
+    if not password_reset:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired reset code."
+        )
+
+    if password_reset.attempts >= 5:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Request a new reset code."
+        )
+
+    expires_at = password_reset.expires_at
+
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+    if datetime.now(timezone.utc) > expires_at:
+        db.delete(password_reset)
+        db.commit()
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired reset code."
+        )
+
+    if not verify_otp(request.otp, password_reset.otp_hash):
+        password_reset.attempts += 1
+        db.commit()
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incorrect reset code."
+        )
+
+    user.password_hash = hash_password(request.new_password)
+
+    db.delete(password_reset)
+
+    try:
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not reset password."
+        )
+
+    return {
+        "message": "Password reset successfully. You can now log in."
+    }
 
 
 @router.post("/verify-otp")
