@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { session } from "./api/client";
+import { useCallback, useEffect, useState } from "react";
+import { session, restoreSession } from "./api/client";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import VerifyEmail from "./pages/VerifyEmail";
@@ -9,18 +9,18 @@ import "./theme";
 import "./App.css";
 
 export default function App() {
-  const [email, setEmail] = useState(session.token ? session.email : "");
+  const [email, setEmail] = useState(restoreSession);
   const [screen, setScreen] = useState({ name: "login" });
   const [welcome, setWelcome] = useState(false);
 
   const go = (name, props = {}) => setScreen({ name, ...props });
 
-  function logout(notice) {
+  const logout = useCallback((notice) => {
     session.clear();
     setWelcome(false);
     setEmail("");
-    go("login", { notice });
-  }
+    setScreen({ name: "login", notice });
+  }, []);
 
   useEffect(() => {
     const expired = () =>
@@ -29,7 +29,7 @@ export default function App() {
     window.addEventListener("auth:expired", expired);
 
     return () => window.removeEventListener("auth:expired", expired);
-  }, []);
+  }, [logout]);
 
   if (email) {
     return (
@@ -42,7 +42,7 @@ export default function App() {
   }
 
   if (screen.name === "verify") {
-    return <VerifyEmail go={go} email={screen.email} />;
+    return <VerifyEmail go={go} email={screen.email} notice={screen.notice} />;
   }
 
   if (screen.name === "forgot-password") {
