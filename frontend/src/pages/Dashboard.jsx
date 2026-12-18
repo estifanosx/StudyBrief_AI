@@ -14,6 +14,7 @@ import { isSoundEnabled, setSoundEnabled, playTestSound } from "../sound/sound";
 const titles = {
   home: "Dashboard",
   chat: "AI Tutor",
+  history: "Chat History",
   documents: "My Documents",
   upload: "Upload PDF",
   quiz: "Quizzes",
@@ -21,7 +22,7 @@ const titles = {
   settings: "Settings",
 };
 
-// The backend has no list or stats endpoints, so this history lives in the browser.
+// Store browser preferences for the current user.
 function useStored(key, fallback) {
   const [value, setValue] = useState(() => {
     try {
@@ -50,6 +51,8 @@ export default function Dashboard({ email, welcome, onLogout }) {
 
   const [documents, setDocuments] = useStored(`docs:${email}`, []);
   const [quizzes, setQuizzes] = useStored(`quizzes:${email}`, 0);
+  const [language, setLanguage] = useStored(`language:${email}`, "English");
+
   const [showWelcome, setShowWelcome] = useState(welcome);
 
   useEffect(() => {
@@ -153,7 +156,7 @@ export default function Dashboard({ email, welcome, onLogout }) {
           </div>
         )}
 
-        {/* Views stay mounted so chat, upload and quiz state survive navigation. */}
+        {/* Dashboard */}
         <div className="view scroll" hidden={view !== "home"}>
           <Home
             name={email.split("@")[0]}
@@ -164,15 +167,20 @@ export default function Dashboard({ email, welcome, onLogout }) {
           />
         </div>
 
-        <div className="view" hidden={view !== "chat"}>
+        {/* AI Tutor and Chat History */}
+        <div className="view" hidden={view !== "chat" && view !== "history"}>
           <ChatPanel
-            active={view === "chat"}
+            active={view === "chat" || view === "history"}
             request={ask}
             hasDocuments={documents.length > 0}
             onNavigate={navigate}
+            historyMode={view === "history"}
+            language={language}
+            onLanguageChange={setLanguage}
           />
         </div>
 
+        {/* Documents and PDF Upload */}
         <div
           className="view scroll"
           hidden={view !== "documents" && view !== "upload"}
@@ -190,6 +198,7 @@ export default function Dashboard({ email, welcome, onLogout }) {
           />
         </div>
 
+        {/* Quizzes */}
         <div className="view scroll" hidden={view !== "quiz"}>
           <QuizPanel onSubmitted={() => setQuizzes((n) => n + 1)} />
         </div>
@@ -199,6 +208,7 @@ export default function Dashboard({ email, welcome, onLogout }) {
           <FlashcardPanel documents={documents} />
         </div>
 
+        {/* Settings */}
         <div className="view scroll" hidden={view !== "settings"}>
           <div className="column panel">
             <h3>Profile</h3>
@@ -208,6 +218,40 @@ export default function Dashboard({ email, welcome, onLogout }) {
             <button className="btn secondary" onClick={toggleTheme}>
               {themeLabel}
             </button>
+
+            {/* Language settings */}
+            <section
+              style={{
+                marginTop: "12px",
+                padding: "20px",
+                border: "1px solid var(--border)",
+                borderRadius: "14px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "12px",
+              }}
+            >
+              <div>
+                <h3 style={{ margin: 0 }}>Language Preference</h3>
+                <p className="muted" style={{ margin: "6px 0 0" }}>
+                  Choose the language used by your AI Tutor.
+                </p>
+              </div>
+
+              <label htmlFor="preferred-language">Preferred language</label>
+
+              <select
+                id="preferred-language"
+                value={language}
+                onChange={(event) => setLanguage(event.target.value)}
+                className="input"
+              >
+                <option value="English">English</option>
+                <option value="Amharic">Amharic</option>
+                <option value="Afaan Oromo">Afaan Oromo</option>
+                <option value="Harari">Harari</option>
+              </select>
+            </section>
 
             {/* Sound settings */}
             <section
@@ -307,6 +351,7 @@ export default function Dashboard({ email, welcome, onLogout }) {
               )}
             </section>
 
+            {/* Session */}
             <h3>Session</h3>
             <button className="btn" onClick={onLogout}>
               Log out
