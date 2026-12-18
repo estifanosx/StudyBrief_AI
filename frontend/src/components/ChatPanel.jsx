@@ -4,6 +4,7 @@ import Icon from "./Icons";
 import useVoiceInput from "./useVoiceInput";
 import useReadAloud from "./useReadAloud";
 import ReadAloud from "./ReadAloud";
+import { playSend, playError } from "../sound/sound";
 
 const actions = [
   ["Summarize this PDF", "Summarize the main points of my uploaded PDF."],
@@ -23,49 +24,73 @@ export default function ChatPanel({
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
   const endRef = useRef(null);
+
   const voice = useVoiceInput(question, setQuestion);
   const reader = useReadAloud();
 
   useEffect(() => {
-    if (!active) voice.cancel(); // never keep recording on another page
+    if (!active) voice.cancel();
     if (!active) reader.stop();
   }, [active]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    endRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
   }, [messages, busy]);
 
   const add = (message) => setMessages((previous) => [...previous, message]);
 
-  // Questions typed on the dashboard go through this same chat.
+ 
   const handled = useRef(null);
+
   useEffect(() => {
     if (!request || handled.current === request.id) return;
+
     handled.current = request.id;
+
     if (busy) setQuestion(request.text);
     else send(request.text);
   }, [request]);
 
   function ask(event) {
     event.preventDefault();
-    if (question.trim() && !busy) send(question.trim());
+
+    if (question.trim() && !busy) {
+      send(question.trim());
+    }
   }
 
   async function send(text) {
     voice.cancel();
+
+    // Play a subtle sound when a question is submitted.
+    playSend();
+
     add({ role: "user", content: text });
     setQuestion("");
     setBusy(true);
+
     try {
       const data = await askAgent(text);
+
       add({
         role: "assistant",
         content: data?.answer || "No answer returned.",
       });
     } catch (err) {
-      add({ role: "assistant", content: err.message, error: true });
+      // Play an error sound only when the request fails.
+      playError();
+
+      add({
+        role: "assistant",
+        content: err.message,
+        error: true,
+      });
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   return (
@@ -77,10 +102,13 @@ export default function ChatPanel({
               <span className="logo large">
                 <Icon name="cap" size={38} />
               </span>
+
               <h2>Your AI Tutor</h2>
+
               <p className="muted">
                 Ask a question or start with a suggestion.
               </p>
+
               {!hasDocuments && (
                 <p className="muted">
                   No documents yet.{" "}
@@ -89,6 +117,7 @@ export default function ChatPanel({
                   </button>
                 </p>
               )}
+
               <div className="suggestions">
                 {actions.map(([label, prompt]) => (
                   <button
@@ -96,6 +125,7 @@ export default function ChatPanel({
                     className="btn secondary"
                     onClick={() => {
                       if (!prompt) return onNavigate("quiz");
+
                       setQuestion(prompt);
                       inputRef.current.focus();
                     }}
@@ -106,6 +136,7 @@ export default function ChatPanel({
               </div>
             </div>
           )}
+
           {messages.map((m, i) => (
             <article
               key={i}
@@ -115,9 +146,12 @@ export default function ChatPanel({
                 <span className="who">
                   <Icon name={m.role === "user" ? "user" : "spark"} size={14} />
                 </span>
+
                 {m.role === "user" ? "You" : "StudyBrief AI"}
               </strong>
+
               <p>{m.content}</p>
+
               {m.role === "assistant" && !m.error && (
                 <ReadAloud
                   id={i}
@@ -128,6 +162,7 @@ export default function ChatPanel({
               )}
             </article>
           ))}
+
           {busy && (
             <p className="muted thinking" role="status">
               <i />
@@ -136,9 +171,11 @@ export default function ChatPanel({
               StudyBrief AI is thinking…
             </p>
           )}
+
           <div ref={endRef} />
         </div>
       </div>
+
       <form className="composer column" onSubmit={ask}>
         <div className="composer-box">
           <button
@@ -150,6 +187,7 @@ export default function ChatPanel({
           >
             <Icon name="clip" />
           </button>
+
           <input
             ref={inputRef}
             readOnly={voice.listening}
@@ -159,6 +197,7 @@ export default function ChatPanel({
             aria-label="Your question"
             autoComplete="off"
           />
+
           <button
             type="button"
             className={`attach mic ${voice.listening ? "listening" : ""}`}
@@ -185,6 +224,7 @@ export default function ChatPanel({
           >
             <Icon name={voice.listening ? "stop" : "mic"} />
           </button>
+
           <button
             className="btn send"
             aria-label="Send"
@@ -193,6 +233,7 @@ export default function ChatPanel({
             <Icon name="send" />
           </button>
         </div>
+
         <p
           className={`voice-status ${voice.error ? "error" : ""}`}
           role="status"
