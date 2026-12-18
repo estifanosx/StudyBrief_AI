@@ -25,6 +25,7 @@ const paths = {
   play: "M8 5l11 7-11 7z",
   pause: "M8 5v14M16 5v14",
   menu: "M4 6h16M4 12h16M4 18h16",
+  history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l4 2",
 };
 
 export default function Icon({ name, size = 18 }) {
