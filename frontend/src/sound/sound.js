@@ -142,3 +142,19 @@ export function playCardFlip() {
 export function playCardNavigate() {
   return createTone(740, 0.07, 0.02);
 }
+
+export function playFlashcardComplete() {
+  createTone(523, 0.16, 0.055);
+
+  setTimeout(() => {
+    createTone(659, 0.16, 0.055);
+  }, 180);
+
+  setTimeout(() => {
+    createTone(784, 0.16, 0.055);
+  }, 360);
+
+  setTimeout(() => {
+    createTone(1047, 0.35, 0.065);
+  }, 560);
+}
