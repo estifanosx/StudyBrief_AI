@@ -8,6 +8,7 @@ import Home from "../components/Home";
 import { Notice } from "../components/AuthLayout";
 import Icon from "../components/Icons";
 import { applyTheme, savedTheme } from "../theme";
+import { getDocuments } from "../api/study";
 
 import { isSoundEnabled, setSoundEnabled, playTestSound } from "../sound/sound";
 
@@ -32,10 +33,9 @@ function useStored(key, fallback) {
     }
   });
 
-  useEffect(
-    () => localStorage.setItem(key, JSON.stringify(value)),
-    [key, value],
-  );
+  useEffect(() => {
+    localStorage.setItem(key, JSON.stringify(value));
+  }, [key, value]);
 
   return [value, setValue];
 }
@@ -49,11 +49,66 @@ export default function Dashboard({ email, welcome, onLogout }) {
   const [soundTestStatus, setSoundTestStatus] = useState("");
   const [testingSound, setTestingSound] = useState(false);
 
-  const [documents, setDocuments] = useStored(`docs:${email}`, []);
+  // Documents are loaded from the authenticated backend.
+  const [documents, setDocuments] = useState([]);
+  const [documentsLoading, setDocumentsLoading] = useState(true);
+  const [documentsError, setDocumentsError] = useState("");
+
+  // Keep other browser preferences.
   const [quizzes, setQuizzes] = useStored(`quizzes:${email}`, 0);
   const [language, setLanguage] = useStored(`language:${email}`, "English");
 
   const [showWelcome, setShowWelcome] = useState(welcome);
+
+  // Fetch documents belonging to the authenticated user.
+  async function loadDocuments() {
+    setDocumentsLoading(true);
+    setDocumentsError("");
+
+    try {
+      const data = await getDocuments();
+      setDocuments(data.documents || []);
+    } catch (error) {
+      console.error("Failed to load documents:", error);
+      setDocumentsError("Could not load your documents. Please try again.");
+    } finally {
+      setDocumentsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchDocuments() {
+      setDocumentsLoading(true);
+      setDocumentsError("");
+
+      try {
+        const data = await getDocuments();
+
+        if (!cancelled) {
+          setDocuments(data.documents || []);
+        }
+      } catch (error) {
+        console.error("Failed to load documents:", error);
+
+        if (!cancelled) {
+          setDocumentsError("Could not load your documents. Please refresh.");
+        }
+      } finally {
+        if (!cancelled) {
+          setDocumentsLoading(false);
+        }
+      }
+    }
+
+    setDocuments([]);
+    fetchDocuments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [email]);
 
   useEffect(() => {
     const timer = setTimeout(() => setShowWelcome(false), 5000);
@@ -185,17 +240,25 @@ export default function Dashboard({ email, welcome, onLogout }) {
           className="view scroll"
           hidden={view !== "documents" && view !== "upload"}
         >
-          <UploadPanel
-            documents={documents}
-            showForm={view === "upload"}
-            onNavigate={navigate}
-            onUploaded={(doc) =>
-              setDocuments((all) => [
-                doc,
-                ...all.filter((d) => d.name !== doc.name),
-              ])
-            }
-          />
+          {documentsLoading ? (
+            <div className="panel">
+              <p>Loading your documents...</p>
+            </div>
+          ) : documentsError ? (
+            <div className="panel">
+              <Notice type="error">{documentsError}</Notice>
+              <button className="btn secondary" onClick={loadDocuments}>
+                Retry
+              </button>
+            </div>
+          ) : (
+            <UploadPanel
+              documents={documents}
+              showForm={view === "upload"}
+              onNavigate={navigate}
+              onUploaded={loadDocuments}
+            />
+          )}
         </div>
 
         {/* Quizzes */}
