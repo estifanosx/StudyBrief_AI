@@ -1,17 +1,22 @@
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
 from backend.auth.init import initialize_database
 from backend.routes.upload import router as upload_document
 from backend.routes.question import router as ask_question
 from backend.routes.agent import router as agent_router
 from backend.auth.routes import router as auth_router
 from backend.routes.quiz import router as quiz_router
+from backend.routes.flashcards import router as flashcards_router
+
 
 app = FastAPI()
+
+
 @app.on_event("startup")
 def startup():
     initialize_database()
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -29,8 +34,7 @@ app.include_router(upload_document)
 app.include_router(ask_question)
 app.include_router(agent_router)
 app.include_router(quiz_router)
-
-
+app.include_router(flashcards_router)
 app.include_router(auth_router)
 
 
