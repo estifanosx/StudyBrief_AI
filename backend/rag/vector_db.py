@@ -1,15 +1,56 @@
-
-import chromadb
+import os
 from pathlib import Path
 
+import chromadb
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-DB_PATH = BASE_DIR / "chromadb"
+
+
+def _resolve_chroma_path():
+    configured = os.getenv("CHROMA_PATH")
+
+    # Local development: unchanged default unless CHROMA_PATH is set.
+    if not os.getenv("RENDER"):
+        return Path(configured) if configured else BASE_DIR / "chromadb"
+
+    # Render: the path must be explicit and on a mounted persistent disk.
+    if not configured:
+        raise RuntimeError(
+            "CHROMA_PATH must be set on Render and point to a persistent disk."
+        )
+
+    path = Path(configured)
+
+    if not path.is_absolute():
+        raise RuntimeError("CHROMA_PATH must be an absolute path on Render.")
+
+    # The path itself or one of its parents must be a mounted volume
+    # (the filesystem root does not count).
+    on_mounted_disk = any(
+        os.path.ismount(str(candidate))
+        for candidate in [path, *path.parents]
+        if str(candidate) != candidate.anchor
+    )
+
+    if not on_mounted_disk:
+        raise RuntimeError(
+            f"CHROMA_PATH ({path}) is not inside a mounted persistent disk. "
+            "Check that the Render disk is attached and that CHROMA_PATH "
+            "starts with its mount path."
+        )
+
+    return path
+
+
+DB_PATH = _resolve_chroma_path()
 
 client = chromadb.PersistentClient(path=str(DB_PATH))
 
 collection = client.get_or_create_collection(
     name="study_collection"
 )
+
+print(f"ChromaDB path: {DB_PATH} ({collection.count()} stored chunks)")
 
 
 def store_chunks(chunks, embeddings, metadatas, ids):
