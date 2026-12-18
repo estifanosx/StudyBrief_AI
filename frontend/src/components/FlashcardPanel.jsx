@@ -7,7 +7,7 @@ import {
   playError,
   playCardFlip,
   playCardNavigate,
-  playAchievement,
+  playFlashcardComplete,
 } from "../sound/sound";
 
 const cardThemes = ["violet", "ocean", "sunset", "emerald", "rose"];
@@ -87,7 +87,7 @@ export default function FlashcardPanel({ documents }) {
     if (completed) return;
 
     setCompleted(true);
-    playAchievement();
+    playFlashcardComplete();
   }
 
   const currentCard = flashcardSet?.flashcards[currentIndex];
