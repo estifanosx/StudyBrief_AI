@@ -15,12 +15,25 @@ export default function Login({ go, onLogin, notice, email: initial = "" }) {
   async function submit(event) {
     event.preventDefault();
 
+    const cleanEmail = email.trim();
+
+    if (!cleanEmail) {
+      setError("Please enter your email address.");
+      return;
+    }
+
+    // Only check whether the password is empty.
+    // Never modify the actual password sent to the backend.
+    if (!password.trim()) {
+      setError("Please enter your password.");
+      return;
+    }
+
     setBusy(true);
     setError("");
     setUnverified(false);
 
     try {
-      const cleanEmail = email.trim();
       const data = await login(cleanEmail, password);
 
       if (!data?.access_token) {
@@ -28,12 +41,21 @@ export default function Login({ go, onLogin, notice, email: initial = "" }) {
       }
 
       session.save(data.access_token, cleanEmail);
-      speak(WELCOME);
       onLogin(cleanEmail);
+
+      // Speech is optional and must never affect login success.
+      try {
+        speak(WELCOME);
+      } catch (speechError) {
+        console.warn("Welcome speech failed:", speechError);
+      }
     } catch (err) {
       setError(err.message);
 
-      if (err.message.toLowerCase().includes("verify your email")) {
+      if (
+        err.status === 403 ||
+        err.message.toLowerCase().includes("verify your email")
+      ) {
         setUnverified(true);
       }
     } finally {
@@ -42,14 +64,24 @@ export default function Login({ go, onLogin, notice, email: initial = "" }) {
   }
 
   async function handleResend() {
+    const cleanEmail = email.trim();
+
     setResendBusy(true);
     setError("");
 
     try {
-      const cleanEmail = email.trim();
       await resendOtp(cleanEmail);
       go("verify", { email: cleanEmail });
     } catch (err) {
+      if (err.status === 429) {
+        go("verify", {
+          email: cleanEmail,
+          notice:
+            "We couldn't send another code just now. Check whether you already received a verification code, or try again later.",
+        });
+        return;
+      }
+
       setError(err.message);
     } finally {
       setResendBusy(false);
