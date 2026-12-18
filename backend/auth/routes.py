@@ -1,5 +1,7 @@
 
 import os
+import logging
+
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -18,11 +20,15 @@ from backend.auth.schemas import (
     ForgotPasswordRequest,
     ResetPasswordRequest
 )
+
 from backend.auth.security import hash_password, verify_password
 from backend.auth.otp import generate_otp, hash_otp, verify_otp
 from backend.auth.email import send_otp_email, send_password_reset_email
 
+
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/auth",
@@ -72,6 +78,8 @@ async def register(
 
     except Exception:
         db.rollback()
+        logger.exception("Account creation failed")
+
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not create account"
@@ -81,6 +89,8 @@ async def register(
         await send_otp_email(new_user.email, otp)
 
     except Exception:
+        logger.exception("OTP email delivery failed")
+
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Account created, but email delivery failed."
@@ -151,6 +161,8 @@ async def resend_otp(
 
     except Exception:
         db.rollback()
+        logger.exception("OTP resend email failed")
+
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not resend verification email."
@@ -211,6 +223,8 @@ async def forgot_password(
 
     except Exception:
         db.rollback()
+        logger.exception("Password reset record creation failed")
+
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not process password reset request."
@@ -220,7 +234,8 @@ async def forgot_password(
         await send_password_reset_email(user.email, otp)
 
     except Exception:
-        db.rollback()
+        logger.exception("Password reset email delivery failed")
+
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not send password reset email."
@@ -294,6 +309,8 @@ def reset_password(
 
     except Exception:
         db.rollback()
+        logger.exception("Password reset failed")
+
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not reset password."
