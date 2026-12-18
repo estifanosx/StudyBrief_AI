@@ -3,7 +3,7 @@ import { generateQuiz, getQuiz, submitQuiz } from "../api/quiz";
 import { Notice } from "./AuthLayout";
 import { playSuccess, playAchievement, playError } from "../sound/sound";
 
-// Lowest percentage for each rank, highest first.
+import Celebration from "./Celebration";
 const ranks = [
   [90, "Excellent"],
   [80, "Very Good"],
@@ -12,7 +12,6 @@ const ranks = [
   [0, "Keep Practicing"],
 ];
 
-// Colors only: the status text itself always comes from the backend.
 const statusStyles = { Strong: "strong", "Needs improvement": "weak" };
 
 function TopicPerformance({ topics }) {
@@ -152,6 +151,13 @@ export default function QuizPanel({ onSubmitted }) {
 
     return (
       <div className="column quiz">
+        <Celebration
+          score={result.score}
+          total={result.total_questions}
+          percentage={result.percentage}
+          rank={rank}
+        />
+
         <div className="quiz-card score" role="status">
           <p className="muted">Quiz complete</p>
           <strong>
