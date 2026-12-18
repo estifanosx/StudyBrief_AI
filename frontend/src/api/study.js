@@ -6,5 +6,28 @@ export function uploadPdf(file) {
   return request("/upload", { body });
 }
 
-export const askAgent = (question) =>
-  request("/agent/ask", { json: { question } });
+
+export const askAgent = (
+  question,
+  conversationId = null,
+  language = "English",
+) =>
+  request("/agent/ask", {
+    json: {
+      question,
+      language,
+      conversation_id: conversationId,
+    },
+  });
+
+
+export const getConversations = () =>
+  request("/conversations", {
+    method: "GET",
+  });
+
+
+export const getConversation = (conversationId) =>
+  request(`/conversations/${conversationId}`, {
+    method: "GET",
+  });
