@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.auth.database import get_db
+from backend.auth.database import get_db, DATABASE_URL
 from backend.auth.model import User, EmailVerification, PasswordReset
 from backend.auth.schemas import (
     RegisterRequest,
@@ -36,11 +36,20 @@ router = APIRouter(
 )
 
 
+def is_showcase_mode():
+    return (
+        os.getenv("SHOWCASE_MODE", "false").lower() == "true"
+        and DATABASE_URL.startswith("sqlite")
+    )
+
+
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 async def register(
     request: RegisterRequest,
     db: Session = Depends(get_db)
 ):
+    showcase_mode = is_showcase_mode()
+
     existing_user = db.execute(
         select(User).where(User.email == request.email)
     ).scalar_one_or_none()
@@ -55,24 +64,27 @@ async def register(
 
     new_user = User(
         email=str(request.email),
-        password_hash=hashed_password
+        password_hash=hashed_password,
+        is_verified=showcase_mode
     )
 
     try:
         db.add(new_user)
         db.flush()
 
-        otp = generate_otp()
-        otp_digest = hash_otp(otp)
+        if not showcase_mode:
+            otp = generate_otp()
+            otp_digest = hash_otp(otp)
 
-        verification = EmailVerification(
-            user_id=new_user.id,
-            otp_hash=otp_digest,
-            expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
-            attempts=0
-        )
+            verification = EmailVerification(
+                user_id=new_user.id,
+                otp_hash=otp_digest,
+                expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+                attempts=0
+            )
 
-        db.add(verification)
+            db.add(verification)
+
         db.commit()
         db.refresh(new_user)
 
@@ -85,21 +97,27 @@ async def register(
             detail="Could not create account"
         )
 
-    try:
-        await send_otp_email(new_user.email, otp)
+    if not showcase_mode:
+        try:
+            await send_otp_email(new_user.email, otp)
 
-    except Exception:
-        logger.exception("OTP email delivery failed")
+        except Exception:
+            logger.exception("OTP email delivery failed")
 
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Account created, but email delivery failed."
-        )
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Account created, but email delivery failed."
+            )
 
     return {
-        "message": "Verification code sent to your email.",
+        "message": (
+            "Showcase account created successfully."
+            if showcase_mode
+            else "Verification code sent to your email."
+        ),
         "user_id": new_user.id,
-        "email": new_user.email
+        "email": new_user.email,
+        "is_verified": new_user.is_verified
     }
 
 
@@ -108,6 +126,12 @@ async def resend_otp(
     request: ResendOTPRequest,
     db: Session = Depends(get_db)
 ):
+    if is_showcase_mode():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OTP verification is disabled in showcase mode."
+        )
+
     user = db.execute(
         select(User).where(User.email == request.email)
     ).scalar_one_or_none()
@@ -137,7 +161,6 @@ async def resend_otp(
         )
 
     now = datetime.now(timezone.utc)
-
     expires_at = verification.expires_at
 
     if expires_at.tzinfo is None:
@@ -301,7 +324,6 @@ def reset_password(
         )
 
     user.password_hash = hash_password(request.new_password)
-
     db.delete(password_reset)
 
     try:
@@ -326,6 +348,12 @@ def verify_email(
     request: VerifyOTPRequest,
     db: Session = Depends(get_db)
 ):
+    if is_showcase_mode():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OTP verification is disabled in showcase mode."
+        )
+
     user = db.execute(
         select(User).where(User.email == request.email)
     ).scalar_one_or_none()
