@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import AuthLayout, { Field, Notice } from "../components/AuthLayout";
 import { resendOtp, verifyOtp } from "../api/auth";
 
-export default function VerifyEmail({ go, email: initial = "" }) {
+export default function VerifyEmail({ go, email: initial = "", notice }) {
   const [email, setEmail] = useState(initial);
   const [otp, setOtp] = useState("");
   const [status, setStatus] = useState({});
@@ -140,6 +140,8 @@ export default function VerifyEmail({ go, email: initial = "" }) {
         </div>
       ) : (
         <>
+          <Notice>{notice}</Notice>
+
           <form onSubmit={verify}>
             <Field
               label="Email"
