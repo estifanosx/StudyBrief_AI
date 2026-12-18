@@ -1,9 +1,9 @@
 import { Brand } from "./AuthLayout";
 import Icon from "./Icons";
-
 const links = [
   ["home", "Dashboard", "home"],
   ["chat", "AI Tutor", "chat"],
+  ["history", "Chat History", "chat"],
   ["documents", "My Documents", "file"],
   ["upload", "Upload PDF", "upload"],
   ["quiz", "Quizzes", "quiz"],
