@@ -6,6 +6,10 @@ export function uploadPdf(file) {
   return request("/upload", { body });
 }
 
+export const getDocuments = () =>
+  request("/documents", {
+    method: "GET",
+  });
 
 export const askAgent = (
   question,
@@ -20,12 +24,10 @@ export const askAgent = (
     },
   });
 
-
 export const getConversations = () =>
   request("/conversations", {
     method: "GET",
   });
-
 
 export const getConversation = (conversationId) =>
   request(`/conversations/${conversationId}`, {
