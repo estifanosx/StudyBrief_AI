@@ -13,7 +13,7 @@ def _resolve_chroma_path():
     if not os.getenv("RENDER"):
         return Path(configured) if configured else BASE_DIR / "chromadb"
 
-    # Render: the path must be explicit and on a mounted persistent disk.
+    # Render: the path must be explicit and absolute.
     if not configured:
         raise RuntimeError(
             "CHROMA_PATH must be set on Render and point to a persistent disk."
@@ -23,6 +23,15 @@ def _resolve_chroma_path():
 
     if not path.is_absolute():
         raise RuntimeError("CHROMA_PATH must be an absolute path on Render.")
+
+    # Emergency override, in case the mount check misreports on a correct setup.
+    if os.getenv("CHROMA_SKIP_MOUNT_CHECK", "").lower() == "true":
+        print(
+            "WARNING: CHROMA_SKIP_MOUNT_CHECK is enabled. "
+            f"{path} is NOT verified to be on a persistent disk; "
+            "data may be lost on redeploy."
+        )
+        return path
 
     # The path itself or one of its parents must be a mounted volume
     # (the filesystem root does not count).
