@@ -1,6 +1,6 @@
 import { useState } from "react";
 import AuthLayout, { Field, Notice } from "../components/AuthLayout";
-import { login } from "../api/auth";
+import { login, resendOtp } from "../api/auth";
 import { session } from "../api/client";
 import { speak, WELCOME } from "../speech/speech";
 
@@ -9,20 +9,50 @@ export default function Login({ go, onLogin, notice, email: initial = "" }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [unverified, setUnverified] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
+
     setBusy(true);
     setError("");
+    setUnverified(false);
+
     try {
-      const data = await login(email.trim(), password);
-      if (!data?.access_token) throw new Error("No access token was returned.");
-      session.save(data.access_token, email.trim());
-      speak(WELCOME); // only reached once the token is stored
-      onLogin(email.trim());
+      const cleanEmail = email.trim();
+      const data = await login(cleanEmail, password);
+
+      if (!data?.access_token) {
+        throw new Error("No access token was returned.");
+      }
+
+      session.save(data.access_token, cleanEmail);
+      speak(WELCOME);
+      onLogin(cleanEmail);
     } catch (err) {
       setError(err.message);
+
+      if (err.message.toLowerCase().includes("verify your email")) {
+        setUnverified(true);
+      }
+    } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleResend() {
+    setResendBusy(true);
+    setError("");
+
+    try {
+      const cleanEmail = email.trim();
+      await resendOtp(cleanEmail);
+      go("verify", { email: cleanEmail });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setResendBusy(false);
     }
   }
 
@@ -32,6 +62,7 @@ export default function Login({ go, onLogin, notice, email: initial = "" }) {
       subtitle="Continue studying from your own materials."
     >
       <Notice type="success">{notice}</Notice>
+
       <form onSubmit={submit}>
         <Field
           label="Email"
@@ -40,6 +71,7 @@ export default function Login({ go, onLogin, notice, email: initial = "" }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
+
         <Field
           label="Password"
           type="password"
@@ -47,20 +79,51 @@ export default function Login({ go, onLogin, notice, email: initial = "" }) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
+
+        <div className="auth-links">
+          <button
+            type="button"
+            className="link"
+            onClick={() => go("forgot-password", { email: email.trim() })}
+          >
+            Forgot password?
+          </button>
+        </div>
+
         <Notice>{error}</Notice>
-        <button className="btn" disabled={busy}>
+
+        <button className="btn" disabled={busy || resendBusy}>
           {busy ? "Logging in…" : "Log in"}
         </button>
       </form>
+
+      {unverified && (
+        <div className="verification-actions">
+          <p>Your email address has not been verified yet.</p>
+
+          <button
+            type="button"
+            className="btn"
+            disabled={resendBusy || !email.trim()}
+            onClick={handleResend}
+          >
+            {resendBusy ? "Sending code…" : "Resend verification code"}
+          </button>
+
+          <button
+            type="button"
+            className="link"
+            onClick={() => go("verify", { email: email.trim() })}
+          >
+            I already have a verification code
+          </button>
+        </div>
+      )}
+
       <p className="auth-links">
         New here?{" "}
-        <button className="link" onClick={() => go("register")}>
+        <button type="button" className="link" onClick={() => go("register")}>
           Create an account
-        </button>
-      </p>
-      <p className="auth-links">
-        <button className="link" onClick={() => go("verify", { email })}>
-          Verify your email
         </button>
       </p>
     </AuthLayout>
