@@ -1,23 +1,28 @@
-### python virtual environment
-.venv
-__pycache__
-### environment variable
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Environment variables
 .env
+.env.*
+!.env.example
 
-
-### files 
-uploads/
-tests/
-test_uploads/
-# vs code 
-.vscode/
-# vector databse 
-chromadb/
-studybrief_vector_store/
-
-#sql lite db
-
+# Runtime files
 *.db
 *.db-shm
 *.db-wal
+uploads/
+test_uploads/
+chromadb/
+studybrief_vector_store/
+
+# Development tools
+.vscode/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Notes
 notes.md
