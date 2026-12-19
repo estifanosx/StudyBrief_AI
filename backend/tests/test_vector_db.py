@@ -1,33 +1,39 @@
-from backend.rag.pdf_reader import extract_text_from_pdf
-from backend.rag.text_splitter import text_extracter
-from backend.rag.embedding import generate_embedding
-from backend.rag.vector_db import store_chunks
-from pathlib import Path
+from unittest.mock import patch
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+import pytest
 
-pdf_path = BASE_DIR / "uploads" / "database_system.pdf"
-pages = extract_text_from_pdf(pdf_path)
+from backend.rag import vector_db
 
-print("Pages extracted:", len(pages))
-chunks = []
-metadatas = []
-ids = []
-for page in pages:
-    page_chunks = text_extracter(page["text"])
 
-    for chunk in page_chunks:
-        chunks.append(chunk)
-        metadatas.append({
-            "page_number": page["page_number"]
-        })
-        ids.append(f"chunk_{len(ids)}")
+def test_store_chunks_successfully(monkeypatch):
+    monkeypatch.setattr(vector_db, "_store", None)
 
-embeddings = generate_embedding(chunks)
+    chunks = ["Database is an organized collection of data."]
+    embeddings = [[0.1, 0.2, 0.3]]
+    metadatas = [{"page_number": 1, "user_id": 1}]
+    ids = ["chunk_0"]
 
-print("Total chunks:", len(chunks))
-print("Total embeddings:", len(embeddings))
-print("Embedding dimensions:", len(embeddings[0]) if embeddings else 0)
+    with patch.object(vector_db.collection, "upsert") as mock_upsert:
+        vector_db.store_chunks(chunks, embeddings, metadatas, ids)
 
-store_chunks(chunks, embeddings, metadatas, ids)
+    mock_upsert.assert_called_once_with(
+        documents=chunks,
+        embeddings=embeddings,
+        metadatas=metadatas,
+        ids=ids,
+    )
 
+
+def test_store_chunks_rejects_different_list_lengths():
+    with pytest.raises(ValueError, match="same length"):
+        vector_db.store_chunks(
+            ["chunk"],
+            [],
+            [{"page_number": 1}],
+            ["chunk_0"],
+        )
+
+
+def test_store_chunks_rejects_empty_chunks():
+    with pytest.raises(ValueError, match="No chunks"):
+        vector_db.store_chunks([], [], [], [])
