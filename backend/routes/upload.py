@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
-from backend.rag.upload_pipeline import upload_pdf
+from backend.rag.upload_pipeline import upload_pdf, EmptyDocumentError
 from backend.auth.dependencies import get_current_user
 from backend.auth.model import User
 
@@ -47,9 +47,6 @@ async def upload_document(
 
     # The PDF is only needed while its text is extracted. The chunks and
     # embeddings stored in ChromaDB are what the app uses afterwards.
-    # A private folder per request keeps the original file name (which
-    # upload_pdf stores as metadata) and avoids collisions between users
-    # or between two simultaneous uploads of the same name.
     work_dir = UPLOAD_DIR / str(current_user.id) / uuid4().hex
     file_path = work_dir / filename
 
@@ -63,6 +60,9 @@ async def upload_document(
             file_path,
             current_user.id
         )
+
+    except EmptyDocumentError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
     finally:
         # Always remove the temporary copy, even if processing failed.
