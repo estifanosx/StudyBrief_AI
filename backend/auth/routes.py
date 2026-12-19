@@ -1,4 +1,4 @@
-
+import math
 import os
 import time
 import logging
@@ -7,7 +7,7 @@ from datetime import datetime, timezone, timedelta
 
 import jwt
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -36,8 +36,21 @@ router = APIRouter(
 )
 
 
+# OTP policy. OTP_VALIDITY must match the "expires in 5 minutes" text
+# in backend/auth/email.py.
+OTP_VALIDITY = timedelta(minutes=5)
+OTP_RESEND_COOLDOWN = timedelta(seconds=60)
+MAX_OTP_ATTEMPTS = 5
+
+
 # Login rate limiting.
-MAX_LOGIN_FAILURES = 10
+# A login is blocked when ANY of these counters is exhausted:
+#   - the (email, client IP) pair: stops guessing from one place
+#   - the email alone: stops distributed guessing against one account
+#   - the client IP alone: stops one client spraying many accounts
+MAX_LOGIN_FAILURES = 10          # per email + IP pair
+MAX_LOGIN_FAILURES_PER_EMAIL = 30
+MAX_LOGIN_FAILURES_PER_IP = 50
 LOGIN_WINDOW_SECONDS = 15 * 60
 MAX_TRACKED_LOGIN_KEYS = 10_000
 
@@ -46,7 +59,7 @@ MAX_TRACKED_LOGIN_KEYS = 10_000
 _login_failures = OrderedDict()
 
 
-def _login_blocked(key: str) -> bool:
+def _login_blocked(key: str, limit: int = MAX_LOGIN_FAILURES) -> bool:
     failures = _login_failures.get(key)
 
     if failures is None:
@@ -62,7 +75,7 @@ def _login_blocked(key: str) -> bool:
         return False
 
     _login_failures.move_to_end(key)
-    return len(failures) >= MAX_LOGIN_FAILURES
+    return len(failures) >= limit
 
 
 def _record_login_failure(key: str) -> None:
@@ -85,10 +98,69 @@ def _record_login_failure(key: str) -> None:
     _login_failures.move_to_end(key)
 
 
+def _client_ip(request: Request) -> str:
+    """Return the client IP.
+
+    X-Forwarded-For is only trusted when TRUSTED_PROXY_HOPS is set to the
+    number of proxies in front of the app; the address is then taken that
+    many entries from the right, because anything further left can be
+    forged by the client.
+    """
+    try:
+        hops = int(os.getenv("TRUSTED_PROXY_HOPS", "0") or 0)
+    except ValueError:
+        hops = 0
+
+    if hops > 0:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+
+        if len(parts) >= hops:
+            return parts[-hops]
+
+    return request.client.host if request.client else "unknown"
+
+
+def _login_keys(email: str, ip: str):
+    return (
+        (f"pair:{email}|{ip}", MAX_LOGIN_FAILURES),
+        (f"email:{email}", MAX_LOGIN_FAILURES_PER_EMAIL),
+        (f"ip:{ip}", MAX_LOGIN_FAILURES_PER_IP),
+    )
+
+
+def _aware(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+def _resend_wait_seconds(expires_at: datetime, now: datetime) -> int:
+    """Seconds left before another code may be issued (0 if allowed).
+
+    The issue time is derived from the expiry, so no schema change is needed.
+    A record whose expiry was forced to 'now' after a failed email delivery
+    is treated as issued long ago, so the user can retry immediately.
+    """
+    issued_at = _aware(expires_at) - OTP_VALIDITY
+    remaining = (issued_at + OTP_RESEND_COOLDOWN) - now
+    return max(0, math.ceil(remaining.total_seconds()))
+
+
+def _cooldown_error(wait_seconds: int) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=f"Please wait {wait_seconds} seconds before requesting a new code.",
+        headers={"Retry-After": str(wait_seconds)}
+    )
+
+
 def is_showcase_mode():
     return (
         os.getenv("SHOWCASE_MODE", "false").strip().lower() == "true"
         and DATABASE_URL.startswith("sqlite")
+        # Never allow showcase mode on a hosted (Render) deployment.
+        and not os.getenv("RENDER")
     )
 
 
@@ -103,7 +175,7 @@ async def register(
         select(User).where(User.email == request.email)
     ).scalar_one_or_none()
 
-    if existing_user:
+    if existing_user and existing_user.is_verified:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email already registered"
@@ -111,28 +183,62 @@ async def register(
 
     hashed_password = hash_password(request.password)
 
-    new_user = User(
-        email=str(request.email),
-        password_hash=hashed_password,
-        is_verified=showcase_mode
-    )
+    # An unverified account has never proven ownership of the mailbox, so
+    # registering again replaces its password and OTP. This stops someone
+    # from squatting on another person's email address.
+    verification = None
+
+    if existing_user is not None and not showcase_mode:
+        verification = db.execute(
+            select(EmailVerification).where(
+                EmailVerification.user_id == existing_user.id
+            )
+        ).scalar_one_or_none()
+
+        if verification is not None:
+            wait = _resend_wait_seconds(
+                verification.expires_at,
+                datetime.now(timezone.utc)
+            )
+
+            if wait > 0:
+                raise _cooldown_error(wait)
+
+    otp = None
 
     try:
-        db.add(new_user)
-        db.flush()
+        if existing_user is None:
+            new_user = User(
+                email=str(request.email),
+                password_hash=hashed_password,
+                is_verified=showcase_mode
+            )
+            db.add(new_user)
+            db.flush()
+        else:
+            new_user = existing_user
+            new_user.password_hash = hashed_password
+
+            if showcase_mode:
+                new_user.is_verified = True
 
         if not showcase_mode:
             otp = generate_otp()
             otp_digest = hash_otp(otp)
+            expires_at = datetime.now(timezone.utc) + OTP_VALIDITY
 
-            verification = EmailVerification(
-                user_id=new_user.id,
-                otp_hash=otp_digest,
-                expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
-                attempts=0
-            )
-
-            db.add(verification)
+            if verification is None:
+                verification = EmailVerification(
+                    user_id=new_user.id,
+                    otp_hash=otp_digest,
+                    expires_at=expires_at,
+                    attempts=0
+                )
+                db.add(verification)
+            else:
+                verification.otp_hash = otp_digest
+                verification.expires_at = expires_at
+                verification.attempts = 0
 
         db.commit()
         db.refresh(new_user)
@@ -154,6 +260,7 @@ async def register(
             logger.exception("OTP email delivery failed")
 
             # Expire the existing OTP so the user can resend immediately.
+            # The account stays unverified.
             try:
                 verification.expires_at = datetime.now(timezone.utc)
                 db.commit()
@@ -221,21 +328,15 @@ async def resend_otp(
         )
 
     now = datetime.now(timezone.utc)
-    expires_at = verification.expires_at
+    wait = _resend_wait_seconds(verification.expires_at, now)
 
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-
-    if now < expires_at:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Please wait until your current OTP expires."
-        )
+    if wait > 0:
+        raise _cooldown_error(wait)
 
     otp = generate_otp()
 
     verification.otp_hash = hash_otp(otp)
-    verification.expires_at = now + timedelta(minutes=5)
+    verification.expires_at = now + OTP_VALIDITY
     verification.attempts = 0
 
     try:
@@ -284,14 +385,10 @@ async def forgot_password(
 
     now = datetime.now(timezone.utc)
 
-    if existing_reset:
-        expires_at = existing_reset.expires_at
-
-        if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=timezone.utc)
-
-        if now < expires_at:
-            return generic_response
+    if existing_reset and _resend_wait_seconds(
+        existing_reset.expires_at, now
+    ) > 0:
+        return generic_response
 
     otp = generate_otp()
 
@@ -300,7 +397,7 @@ async def forgot_password(
     )
 
     password_reset.otp_hash = hash_otp(otp)
-    password_reset.expires_at = now + timedelta(minutes=5)
+    password_reset.expires_at = now + OTP_VALIDITY
     password_reset.attempts = 0
 
     try:
@@ -321,6 +418,15 @@ async def forgot_password(
 
     except Exception:
         logger.exception("Password reset email delivery failed")
+
+        # Expire the undelivered code so the user can request another
+        # one immediately instead of waiting out its validity period.
+        try:
+            password_reset.expires_at = datetime.now(timezone.utc)
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("Could not expire failed-delivery reset code")
 
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -358,16 +464,13 @@ def reset_password(
             detail="Invalid or expired reset code."
         )
 
-    if password_reset.attempts >= 5:
+    if password_reset.attempts >= MAX_OTP_ATTEMPTS:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many attempts. Request a new reset code."
         )
 
-    expires_at = password_reset.expires_at
-
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    expires_at = _aware(password_reset.expires_at)
 
     if datetime.now(timezone.utc) > expires_at:
         db.delete(password_reset)
@@ -447,16 +550,13 @@ def verify_email(
             detail="Verification code not found"
         )
 
-    if verification.attempts >= 5:
+    if verification.attempts >= MAX_OTP_ATTEMPTS:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many attempts. Request a new OTP."
         )
 
-    expires_at = verification.expires_at
-
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    expires_at = _aware(verification.expires_at)
 
     if datetime.now(timezone.utc) > expires_at:
         raise HTTPException(
@@ -487,14 +587,18 @@ def verify_email(
 @router.post("/login")
 def login(
     request: LoginRequest,
+    http_request: Request,
     db: Session = Depends(get_db)
 ):
-    login_key = str(request.email).lower()
+    email_key = str(request.email).lower()
+    client_ip = _client_ip(http_request)
+    keys = _login_keys(email_key, client_ip)
 
-    if _login_blocked(login_key):
+    if any(_login_blocked(key, limit) for key, limit in keys):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many failed login attempts. Try again in 15 minutes."
+            detail="Too many failed login attempts. Try again in 15 minutes.",
+            headers={"Retry-After": str(LOGIN_WINDOW_SECONDS)}
         )
 
     user = db.execute(
@@ -505,14 +609,17 @@ def login(
         request.password,
         user.password_hash
     ):
-        _record_login_failure(login_key)
+        for key, _limit in keys:
+            _record_login_failure(key)
 
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password"
         )
 
-    _login_failures.pop(login_key, None)
+    # Only the pair counter is cleared on success, so a successful login to
+    # one's own account cannot be used to reset the per-IP or per-email counters.
+    _login_failures.pop(keys[0][0], None)
 
     if not user.is_verified:
         raise HTTPException(
