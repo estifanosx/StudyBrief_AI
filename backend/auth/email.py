@@ -1,3 +1,4 @@
+
 import logging
 import os
 
@@ -13,7 +14,7 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 SENDER_NAME = "StudyBrief AI"
-BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
+RESEND_API_URL = "https://api.resend.com/emails"
 SMTP_TIMEOUT_SECONDS = 15
 HTTP_TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 
@@ -25,7 +26,7 @@ def _provider() -> str:
 if os.getenv("RENDER") and _provider() == "smtp":
     logger.warning(
         "EMAIL_PROVIDER is 'smtp' on Render. Free Render services block "
-        "outbound SMTP, so emails will fail. Set EMAIL_PROVIDER=brevo."
+        "outbound SMTP, so emails will fail. Set EMAIL_PROVIDER=resend."
     )
 
 
@@ -57,56 +58,42 @@ StudyBrief AI Team
         <html>
         <body style="margin:0; padding:30px; background-color:#f4f6fb;
                      font-family:Arial,sans-serif; color:#202938;">
-
             <div style="max-width:480px; margin:auto; background:white;
                         padding:35px; border-radius:12px;">
-
                 <h2 style="color:#3157d5; text-align:center;">
                     StudyBrief AI
                 </h2>
-
-                <h2 style="text-align:center;">
-                    Verify your email
-                </h2>
-
+                <h2 style="text-align:center;">Verify your email</h2>
                 <p style="text-align:center; color:#596579;">
                     Welcome to StudyBrief AI!
                     Use the verification code below
                     to activate your account.
                 </p>
-
                 <div style="background:#f0f3ff; padding:20px;
                             text-align:center; border-radius:8px;
                             margin:25px 0;">
-
                     <span style="font-size:32px; font-weight:bold;
                                  letter-spacing:8px; color:#3157d5;">
                         {otp}
                     </span>
-
                 </div>
-
                 <p style="text-align:center; color:#d97706;">
                     This code expires in 5 minutes.
                 </p>
-
                 <hr style="border:none; border-top:1px solid #eee;">
-
                 <p style="font-size:13px; color:#7b8494;
                           text-align:center;">
                     If you did not create this account,
                     you can safely ignore this email.
                 </p>
-
                 <p style="font-size:12px; color:#9aa2af;
                           text-align:center;">
                     © StudyBrief AI
                 </p>
-
             </div>
         </body>
         </html>
-        """
+    """
 
     return subject, text, html
 
@@ -136,55 +123,41 @@ StudyBrief AI Team
         <html>
         <body style="margin:0; padding:30px; background-color:#f4f6fb;
                      font-family:Arial,sans-serif; color:#202938;">
-
             <div style="max-width:480px; margin:auto; background:white;
                         padding:35px; border-radius:12px;">
-
                 <h2 style="color:#3157d5; text-align:center;">
                     StudyBrief AI
                 </h2>
-
-                <h2 style="text-align:center;">
-                    Reset your password
-                </h2>
-
+                <h2 style="text-align:center;">Reset your password</h2>
                 <p style="text-align:center; color:#596579;">
                     We received a request to reset your password.
                     Use the code below to continue.
                 </p>
-
                 <div style="background:#f0f3ff; padding:20px;
                             text-align:center; border-radius:8px;
                             margin:25px 0;">
-
                     <span style="font-size:32px; font-weight:bold;
                                  letter-spacing:8px; color:#3157d5;">
                         {otp}
                     </span>
-
                 </div>
-
                 <p style="text-align:center; color:#d97706;">
                     This code expires in 5 minutes.
                 </p>
-
                 <hr style="border:none; border-top:1px solid #eee;">
-
                 <p style="font-size:13px; color:#7b8494;
                           text-align:center;">
                     If you did not request this reset,
                     ignore this email. Your password remains unchanged.
                 </p>
-
                 <p style="font-size:12px; color:#9aa2af;
                           text-align:center;">
                     © StudyBrief AI
                 </p>
-
             </div>
         </body>
         </html>
-        """
+    """
 
     return subject, text, html
 
@@ -193,8 +166,13 @@ StudyBrief AI Team
 # Delivery providers
 # ---------------------------------------------------------------------------
 
-async def _send_via_smtp(receiver_email: str, subject: str, text: str, html: str):
-    sender_email = os.getenv("EMAIL_FROM")
+async def _send_via_smtp(
+    receiver_email: str,
+    subject: str,
+    text: str,
+    html: str,
+):
+    sender_email = os.getenv("EMAIL_FROM", "").strip()
     smtp_host = os.getenv("SMTP_HOST")
     smtp_username = os.getenv("SMTP_USERNAME")
     smtp_password = os.getenv("SMTP_PASSWORD")
@@ -220,18 +198,23 @@ async def _send_via_smtp(receiver_email: str, subject: str, text: str, html: str
         username=smtp_username,
         password=smtp_password,
         start_tls=True,
-        timeout=SMTP_TIMEOUT_SECONDS
+        timeout=SMTP_TIMEOUT_SECONDS,
     )
 
 
-async def _send_via_brevo(receiver_email: str, subject: str, text: str, html: str):
-    api_key = os.getenv("BREVO_API_KEY", "").strip()
+async def _send_via_resend(
+    receiver_email: str,
+    subject: str,
+    text: str,
+    html: str,
+):
+    api_key = os.getenv("RESEND_API_KEY", "").strip()
     sender_email = os.getenv("EMAIL_FROM", "").strip()
 
     missing = [
         name
         for name, value in (
-            ("BREVO_API_KEY", api_key),
+            ("RESEND_API_KEY", api_key),
             ("EMAIL_FROM", sender_email),
         )
         if not value
@@ -243,22 +226,26 @@ async def _send_via_brevo(receiver_email: str, subject: str, text: str, html: st
         )
 
     payload = {
-        "sender": {"name": SENDER_NAME, "email": sender_email},
-        "to": [{"email": receiver_email}],
+        "from": f"{SENDER_NAME} <{sender_email}>",
+        "to": [receiver_email],
         "subject": subject,
-        "htmlContent": html,
-        "textContent": text
+        "html": html,
+        "text": text,
+    }
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
     }
 
     try:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
             response = await client.post(
-                BREVO_API_URL,
-                headers={"api-key": api_key, "accept": "application/json"},
-                json=payload
+                RESEND_API_URL,
+                headers=headers,
+                json=payload,
             )
     except httpx.HTTPError as exc:
-        # Only the error type is reported, never request details.
         raise RuntimeError(
             f"Email provider request failed ({type(exc).__name__})."
         ) from None
@@ -269,16 +256,21 @@ async def _send_via_brevo(receiver_email: str, subject: str, text: str, html: st
         )
 
 
-async def _deliver(receiver_email: str, subject: str, text: str, html: str):
+async def _deliver(
+    receiver_email: str,
+    subject: str,
+    text: str,
+    html: str,
+):
     provider = _provider()
 
-    if provider == "brevo":
-        await _send_via_brevo(receiver_email, subject, text, html)
+    if provider == "resend":
+        await _send_via_resend(receiver_email, subject, text, html)
     elif provider == "smtp":
         await _send_via_smtp(receiver_email, subject, text, html)
     else:
         raise RuntimeError(
-            "EMAIL_PROVIDER must be 'smtp' or 'brevo'."
+            "EMAIL_PROVIDER must be 'smtp' or 'resend'."
         )
 
     logger.info("Email sent using provider '%s'", provider)
