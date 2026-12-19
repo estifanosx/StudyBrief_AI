@@ -1,3 +1,4 @@
+
 import os
 
 from sqlalchemy import create_engine
@@ -8,7 +9,7 @@ load_dotenv()
 
 DEFAULT_SQLITE_URL = "sqlite:///./studybrief.db"
 
-# Render sets RENDER automatically. This is the same check vector_db.py uses.
+# Render sets RENDER automatically.
 IS_RENDER = bool(os.getenv("RENDER"))
 
 # An empty or whitespace-only DATABASE_URL counts as "not set".
@@ -68,9 +69,13 @@ connect_args = (
     else {}
 )
 
+# pool_pre_ping checks connections before using them.
+# pool_recycle refreshes connections after 300 seconds.
 engine = create_engine(
     DATABASE_URL,
-    connect_args=connect_args
+    connect_args=connect_args,
+    pool_pre_ping=True,
+    pool_recycle=300
 )
 
 # Only the backend name is printed, never the URL.
