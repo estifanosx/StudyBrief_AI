@@ -1,9 +1,10 @@
 
+import logging
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from typing import Literal
 from sqlalchemy.orm import Session
 
 from backend.agent.agent import create_study_agent
@@ -27,7 +28,7 @@ def ask_agent(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-   
+
     if request.conversation_id is None:
         conversation = Conversation(
             user_id=current_user.id,
@@ -50,7 +51,6 @@ def ask_agent(
                 detail="Conversation not found"
             )
 
-
     previous_messages = db.query(ChatMessage).filter(
         ChatMessage.conversation_id == conversation.id
     ).order_by(
@@ -60,7 +60,6 @@ def ask_agent(
 
     previous_messages.reverse()
 
-   
     now = datetime.now(timezone.utc)
 
     user_message = ChatMessage(
@@ -74,7 +73,6 @@ def ask_agent(
     conversation.updated_at = now
     db.commit()
 
-   
     messages = [
         {
             "role": message.role,
@@ -88,19 +86,28 @@ def ask_agent(
         "content": request.question
     })
 
- 
     agent = create_study_agent(
         current_user.id,
         request.language
     )
 
-    response = agent.invoke({
-        "messages": messages
-    })
+    # Handle AI service failures without exposing internal errors.
+    try:
+        response = agent.invoke({
+            "messages": messages
+        })
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "Agent invocation failed"
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="The AI service is unavailable. Please try again."
+        )
 
     answer = response["messages"][-1].content
 
-    # 6. Save the AI response.
+    # Save the AI response.
     assistant_now = datetime.now(timezone.utc)
 
     assistant_message = ChatMessage(
