@@ -1,3 +1,4 @@
+
 from backend.agent.model import llm
 from backend.flashcards.schemas import FlashcardGeneration
 from backend.flashcards.model import FlashcardSet
@@ -25,8 +26,9 @@ def generate_flashcards(user_id: int, filename: str):
             "No study material found for this document."
         )
 
-    # Combine the document chunks into one context.
-    context = "\n\n".join(documents)
+    # Combine document chunks with a maximum context size of 60,000 characters.
+    MAX_CONTEXT_CHARS = 60_000
+    context = "\n\n".join(documents)[:MAX_CONTEXT_CHARS]
 
     # Ask the LLM to return validated flashcard data.
     structured_llm = llm.with_structured_output(
