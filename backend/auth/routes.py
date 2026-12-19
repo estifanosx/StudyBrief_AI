@@ -1,8 +1,9 @@
 
 import os
+import time
 import logging
-
-from datetime import datetime, timedelta, timezone
+from collections import OrderedDict, deque
+from datetime import datetime, timezone, timedelta
 
 import jwt
 from dotenv import load_dotenv
@@ -18,9 +19,8 @@ from backend.auth.schemas import (
     LoginRequest,
     ResendOTPRequest,
     ForgotPasswordRequest,
-    ResetPasswordRequest
+    ResetPasswordRequest,
 )
-
 from backend.auth.security import hash_password, verify_password
 from backend.auth.otp import generate_otp, hash_otp, verify_otp
 from backend.auth.email import send_otp_email, send_password_reset_email
@@ -36,9 +36,58 @@ router = APIRouter(
 )
 
 
+# Login rate limiting.
+MAX_LOGIN_FAILURES = 10
+LOGIN_WINDOW_SECONDS = 15 * 60
+MAX_TRACKED_LOGIN_KEYS = 10_000
+
+# Bounded, in-memory storage. This is a single-process safeguard,
+# not a replacement for shared production rate limiting.
+_login_failures = OrderedDict()
+
+
+def _login_blocked(key: str) -> bool:
+    failures = _login_failures.get(key)
+
+    if failures is None:
+        return False
+
+    now = time.monotonic()
+
+    while failures and now - failures[0] > LOGIN_WINDOW_SECONDS:
+        failures.popleft()
+
+    if not failures:
+        _login_failures.pop(key, None)
+        return False
+
+    _login_failures.move_to_end(key)
+    return len(failures) >= MAX_LOGIN_FAILURES
+
+
+def _record_login_failure(key: str) -> None:
+    now = time.monotonic()
+
+    failures = _login_failures.get(key)
+
+    if failures is None:
+        # Prevent unbounded memory growth from arbitrary email addresses.
+        while len(_login_failures) >= MAX_TRACKED_LOGIN_KEYS:
+            _login_failures.popitem(last=False)
+
+        failures = deque()
+        _login_failures[key] = failures
+
+    while failures and now - failures[0] > LOGIN_WINDOW_SECONDS:
+        failures.popleft()
+
+    failures.append(now)
+    _login_failures.move_to_end(key)
+
+
 def is_showcase_mode():
     return (
-        os.getenv("SHOWCASE_MODE", "false").lower() == "true"
+        os.getenv("SHOWCASE_MODE", "false").strip().lower() == "true"
         and DATABASE_URL.startswith("sqlite")
     )
 
@@ -104,9 +153,20 @@ async def register(
         except Exception:
             logger.exception("OTP email delivery failed")
 
+            # Expire the existing OTP so the user can resend immediately.
+            try:
+                verification.expires_at = datetime.now(timezone.utc)
+                db.commit()
+            except Exception:
+                db.rollback()
+                logger.exception("Could not expire failed-delivery OTP")
+
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Account created, but email delivery failed."
+                detail=(
+                    "Account created, but email delivery failed. "
+                    "Use resend to get a new code."
+                )
             )
 
     return {
@@ -203,7 +263,10 @@ async def forgot_password(
     db: Session = Depends(get_db)
 ):
     generic_response = {
-        "message": "If an account exists for that email, a password reset code has been sent."
+        "message": (
+            "If an account exists for that email, "
+            "a password reset code has been sent."
+        )
     }
 
     user = db.execute(
@@ -282,10 +345,11 @@ def reset_password(
             detail="Invalid or expired reset code."
         )
 
+    # Lock the reset record to prevent parallel attempt-counter bypass.
     password_reset = db.execute(
-        select(PasswordReset).where(
-            PasswordReset.user_id == user.id
-        )
+        select(PasswordReset)
+        .where(PasswordReset.user_id == user.id)
+        .with_for_update()
     ).scalar_one_or_none()
 
     if not password_reset:
@@ -370,10 +434,11 @@ def verify_email(
             detail="Email already verified"
         )
 
+    # Lock the verification record to prevent parallel attempt-counter bypass.
     verification = db.execute(
-        select(EmailVerification).where(
-            EmailVerification.user_id == user.id
-        )
+        select(EmailVerification)
+        .where(EmailVerification.user_id == user.id)
+        .with_for_update()
     ).scalar_one_or_none()
 
     if not verification:
@@ -424,6 +489,14 @@ def login(
     request: LoginRequest,
     db: Session = Depends(get_db)
 ):
+    login_key = str(request.email).lower()
+
+    if _login_blocked(login_key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Try again in 15 minutes."
+        )
+
     user = db.execute(
         select(User).where(User.email == request.email)
     ).scalar_one_or_none()
@@ -432,10 +505,14 @@ def login(
         request.password,
         user.password_hash
     ):
+        _record_login_failure(login_key)
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password"
         )
+
+    _login_failures.pop(login_key, None)
 
     if not user.is_verified:
         raise HTTPException(
