@@ -225,6 +225,12 @@ async def _send_via_resend(
             "Email configuration is incomplete. Missing: " + ", ".join(missing)
         )
 
+    logger.info(
+        "Resend configuration: provider=%s sender=%r",
+        _provider(),
+        sender_email,
+    )
+
     payload = {
         "from": f"{SENDER_NAME} <{sender_email}>",
         "to": [receiver_email],
@@ -245,12 +251,23 @@ async def _send_via_resend(
                 headers=headers,
                 json=payload,
             )
+
     except httpx.HTTPError as exc:
+        logger.exception(
+            "Resend network request failed: %s",
+            type(exc).__name__,
+        )
         raise RuntimeError(
             f"Email provider request failed ({type(exc).__name__})."
         ) from None
 
     if response.status_code >= 300:
+        logger.error(
+            "Resend API rejected email: status=%s response=%s",
+            response.status_code,
+            response.text[:1000],
+        )
+
         raise RuntimeError(
             f"Email provider rejected the request (HTTP {response.status_code})."
         )
@@ -266,8 +283,10 @@ async def _deliver(
 
     if provider == "resend":
         await _send_via_resend(receiver_email, subject, text, html)
+
     elif provider == "smtp":
         await _send_via_smtp(receiver_email, subject, text, html)
+
     else:
         raise RuntimeError(
             "EMAIL_PROVIDER must be 'smtp' or 'resend'."
